@@ -1,0 +1,157 @@
+% Continuous-time LIF soundness draft. This versioned draft is intentionally not
+% included by main.tex: numerical assumptions must be audited before claiming
+% the theorem in the submitted paper.
+\section{Soundness of continuous-time LIF BC-IBP}\label{app:lif-soundness}
+
+\paragraph{Model.}
+For an admissible input shift vector $d\in\mathbb Z^{N_0}$, let
+$\|d\|_1\le\Delta$ and
+$s_i(d)=\operatorname{clip}(s_{0,i}+\eta d_i,t_{\min},t_{\max})$,
+where $s_{0,i}$ is the original input time and
+$[t_{\min},t_{\max}]=[0.15,2.0]$.
+For a reset-free first-spike LIF neuron with $\tau_m=\tau_s=\tau$,
+\[
+ V_h(t;d)=\sum_i w_{hi}\alpha(t-s_i(d)),\qquad
+ \alpha(a)=(a/\tau)e^{-a/\tau}{\bf1}[a\ge0].
+\]
+A crossing at or after $T_{\mathrm{end}}$ is silence.  A silent hidden neuron
+does not propagate; an output silence is decoded at terminal time
+$T_{\mathrm{end}}$.
+
+\begin{lemma}[Alpha-PSP cell enclosure]\label{lem:lif-alpha}
+For any $a\in[a^-,a^+]$, the interval returned by evaluating $\alpha$ at
+the causal endpoints and, when contained, at $a=\tau$, encloses
+$\alpha(a)$.
+\end{lemma}
+\begin{proof}
+On $(-\infty,0]$ the causal PSP is zero.  On $(0,\infty)$,
+$\alpha'(a)=e^{-a/\tau}(1-a/\tau)/\tau$, so the only stationary point is
+the maximum at $a=\tau$ and there is no interior minimum.  Endpoints plus
+that point therefore give the exact real range.  Rounding the lower endpoint
+toward $-\infty$ and the upper endpoint toward $+\infty$ preserves enclosure
+in floating-point arithmetic, subject to the elementary-operation error
+assumption stated below.
+\end{proof}
+
+\begin{lemma}[Canonical clipping]\label{lem:lif-canonical}
+Replacing all integer shifts that clip to the same time by a minimum-cost
+representative preserves the set of perturbed input-time vectors feasible
+under $\|d\|_1\le\Delta$.
+\end{lemma}
+\begin{proof}
+Every retained representative is an original shift and hence introduces no
+new time vector.  Conversely, replacing any discarded shift by its retained
+representative leaves the clipped time unchanged and weakly decreases its
+cost.  Applying this independently to all coordinates preserves feasibility.
+\end{proof}
+
+\begin{theorem}[Budget-coupled first-layer voltage enclosure]
+\label{thm:lif-mckp}
+The multiple-choice knapsack recurrence in the implementation returns
+$\underline V_h(C)\le V_h(t;d)\le\overline V_h(C)$ for every $t$ in a
+time cell $C$ and every admissible canonical $d$.
+\end{theorem}
+\begin{proof}
+By Lemma~\ref{lem:lif-alpha}, each choice for input $i$ has a sound signed
+contribution interval on $C$; multiplication swaps endpoints when
+$w_{hi}<0$.  Induct on the input index in the DP.  At exact accumulated cost
+$b$, the recurrence takes the minimum lower endpoint and maximum upper
+endpoint over every preceding state and every current choice of cost at most
+$b$.  Thus it encloses all partial sums of exact cost $b$.  Minimising and
+maximising over $b\le\Delta$ encloses precisely the shared-budget union.
+Lemma~\ref{lem:lif-canonical} lifts the result to the original clipped domain.
+\end{proof}
+
+\begin{lemma}[First-spike extraction]\label{lem:lif-extraction}
+Suppose $[\underline V_h(C),\overline V_h(C)]$ encloses the voltage of every
+admissible execution on every partition cell.  The extraction procedure
+returns a lower bound $e_h$ on every finite first crossing, an upper bound
+$\ell_h$ whenever a crossing is guaranteed, and a bound $p_h$ on every
+possible finite crossing.
+\end{lemma}
+\begin{proof}
+If $\overline V_h(C)<\theta$, no execution crosses in $C$.  Hence the left
+endpoint of the first cell not eliminated this way is no later than any
+finite first crossing.  If the pointwise lower bound at a cell's right
+endpoint exceeds $\theta$, every execution is above threshold there.
+Voltage is continuous and is zero before its first causal event, so every
+execution has crossed by that endpoint.  Finally, after the last possible
+presynaptic event and age at least $\tau$, every positive PSP decreases.
+The positive-weight-only tail envelope is below threshold after the computed
+tail cap. Negative-weight contributions remain nonpositive, so they cannot
+raise voltage above that envelope (even though an inhibitory contribution can
+increase toward zero as it decays). No later first crossing is possible, which
+proves $p_h$.
+\end{proof}
+
+\begin{theorem}[Layerwise LIF BC-IBP soundness]\label{thm:lif-layer}
+The intervals returned at every hidden and output layer enclose all
+first-spike states induced by the finite input threat set.
+\end{theorem}
+\begin{proof}
+The first layer follows from Theorem~\ref{thm:lif-mckp} and
+Lemma~\ref{lem:lif-extraction}.  Assume the claim for layer $r$.  A neuron
+that cannot spike contributes identically zero.  A neuron that may be silent
+contributes either zero or an alpha PSP whose event time lies between its
+earliest and possible-latest bounds; a guaranteed spike lies between earliest
+and latest.  Lemma~\ref{lem:lif-alpha}, signed multiplication, and interval
+addition therefore enclose every layer-$(r+1)$ voltage.  Applying
+Lemma~\ref{lem:lif-extraction} proves the next first-spike enclosure.  Induction
+reaches the output.  Notice that the numerical terminal sentinel is never
+used as a hidden synaptic event.
+\end{proof}
+
+\begin{lemma}[Index-aware terminal decoder]\label{lem:lif-decoder}
+Let $[L_k,U_k]$ enclose output decoder times, including the terminal value
+$T_{\mathrm{end}}$.  For baseline class $y$, if
+$U_y<L_k$ for $k<y$ and $U_y\le L_k$ for $k>y$, every enclosed output vector
+decodes to $y$ under lowest-index argmin.
+\end{lemma}
+\begin{proof}
+A lower-index competitor can win a tie, so the strict inequality makes its
+time later than class $y$ in every execution.  A higher-index competitor loses
+a tie, so non-strict separation suffices.  This includes the all-terminal
+case, which can certify only $y=0$.
+\end{proof}
+
+\begin{theorem}[Soundness and completeness of LIF BnB]\label{thm:lif-bnb}
+Assuming Theorem~\ref{thm:lif-layer} and the numerical policy below, a
+\textsc{robust} result is sound and a completed search is complete over the
+finite clipped threat set.
+\end{theorem}
+\begin{proof}
+Lemma~\ref{lem:lif-canonical} gives a finite domain without losing a perturbed
+time vector.  Each BnB node partitions that domain into fixed choices and the
+remaining canonical choices.  A subtree is removed only when
+Theorem~\ref{thm:lif-layer} and Lemma~\ref{lem:lif-decoder} certify it.  All
+other leaves are evaluated by the analytical forward.  Thus an exhausted tree
+contains no class-changing input.  Conversely, a returned non-robust witness
+is canonical, budget-feasible, and replayed before it is accepted.
+\end{proof}
+
+\begin{theorem}[LIF-CLEB tightness for $\Delta\le2$]
+\label{thm:lif-cleb}
+The LIF-CLEB enumeration gives the exact finite-domain minimum and maximum
+first-spike time and exact possible/guaranteed spike flags at every layer for
+$\Delta\le2$.
+\end{theorem}
+\begin{proof}
+For $\Delta=1$, a feasible vector is the baseline or one cost-one coordinate
+choice.  For $\Delta=2$, it is additionally one cost-two choice or two
+cost-one choices on distinct coordinates.  These are exactly the cases
+enumerated, and Lemma~\ref{lem:lif-canonical} removes only duplicate clipped
+times.  Analytical forward is applied to every case; componentwise extrema,
+disjunction for possible spikes, and conjunction for guaranteed spikes are
+therefore exact.
+\end{proof}
+
+\paragraph{Numerical qualification.}
+The mathematical results above are over real arithmetic.  The implementation
+uses float64 outward endpoint rounding, but a complete proof also requires an
+error bound for the composed exponential and Lambert-$W$ evaluations and for
+GPU kernels.  Until that audit is closed, all experiment rows are marked
+provisional.  Non-finite intermediates, backend disagreement, or a purported
+class-changing output gap at most $10^{-9}$ yield
+\texttt{numerical\_unknown}; they cannot establish either a certificate or a
+counterexample.  The exact explicit all-terminal sentinel tie is treated by
+Lemma~\ref{lem:lif-decoder}, not by a near-equality test.

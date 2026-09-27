@@ -1,0 +1,12 @@
+numba
+torch --index-url https://download.pytorch.org/whl/cu121
+snntorch
+torchvision
+tqdm
+z3-solver==4.8.16.0
+scikit-learn
+python-mnist
+pulp
+spikingjelly
+nir
+nirtorch

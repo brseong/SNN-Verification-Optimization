@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "description": "NeurIPS 2026 TTFS/IF manuscript and continuous-time LIF extension preflight. The submitted manuscript and explicit model definitions remain the authority; this file records reviewed patterns only.",
+  "entries": [
+    {
+      "id": "budget-coupled-ibp",
+      "term": "Budget-Coupled IBP (BC-IBP)",
+      "description": "Defined name of the shared-budget bound primitive.",
+      "disposition": "allow",
+      "patterns": ["\\bBudget-Coupled IBP\\b", "\\bBC-IBP\\b"],
+      "source": "paper/main.tex:525"
+    },
+    {
+      "id": "cross-layer-exact-bound",
+      "term": "Cross-Layer Exact Bound (CLEB)",
+      "description": "Defined name of the small-budget multi-hidden primitive.",
+      "disposition": "allow",
+      "patterns": ["\\bCross-Layer Exact Bound\\b", "\\bCLEB\\b"],
+      "source": "paper/main.tex:651"
+    },
+    {
+      "id": "old-title-scope",
+      "term": "at scale",
+      "description": "The NeurIPS reviewers questioned this broad scope claim; quoted review text may legitimately retain it.",
+      "disposition": "review",
+      "patterns": ["Adversarial Robustness Verification for Spiking Neural Networks at Scale"],
+      "surfaces": ["manuscript"],
+      "source": "reports/OpenReview.pdf; reports/openreview_rebuttal_checklist.md"
+    },
+    {
+      "id": "unproved-filter-claim",
+      "term": "unqualified voltage-filter soundness",
+      "description": "The individual filter is unsound for multi-pixel budgets and the temporal cutoff lacks a general proof.",
+      "disposition": "review",
+      "patterns": ["(?<!“)\\bsoundly skipped\\b", "\\bsoundly reduces the active pixel set\\b", "\\bEvery component preserves soundness\\b", "\\bSound voltage-margin filter\\b"],
+      "surfaces": ["manuscript"],
+      "source": "reports/filter_soundness_rerun_results.md"
+    },
+    {
+      "id": "wrong-competitor-aggregate",
+      "term": "maximum over competitor margins",
+      "description": "Robustness must hold for every competing class, with index-aware strictness.",
+      "disposition": "forbid",
+      "patterns": ["\\\\max_\\{o\\\\ne\\\\hat y\\}"],
+      "surfaces": ["manuscript"],
+      "source": "paper/main.tex:1394"
+    },
+    {
+      "id": "lif-threshold-alias",
+      "term": "\\vartheta for the LIF firing threshold",
+      "description": "The NeurIPS IF manuscript uses theta for the firing threshold; the LIF extension uses the same physical quantity.",
+      "disposition": "review",
+      "patterns": ["\\\\vartheta\\b"],
+      "surfaces": ["manuscript"],
+      "replacement": "\\theta",
+      "source": "paper/main.tex:205; lat.md/model.md"
+    },
+    {
+      "id": "lif-deadline-style",
+      "term": "T_{\\rm end}",
+      "description": "Use the existing LIF input-level and deadline distinction with one raw LaTeX form.",
+      "disposition": "review",
+      "patterns": ["T_\\{\\\\rm end\\}"],
+      "surfaces": ["manuscript"],
+      "replacement": "T_{\\mathrm{end}}",
+      "source": "lat.md/model.md:58"
+    }
+  ],
+  "candidate_patterns": [
+    {
+      "id": "new-acronym",
+      "description": "Check new acronyms for first-use definition and model scope.",
+      "regex": "\\b[A-Z]{3,}(?:-[A-Z]{2,})?\\b"
+    }
+  ]
+}
