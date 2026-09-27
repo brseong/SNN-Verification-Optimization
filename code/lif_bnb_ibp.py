@@ -20,6 +20,7 @@ import math
 from typing import Callable, Sequence
 
 import numpy as np
+from lif_protocol import LIFBackend
 
 try:
     import torch
@@ -312,7 +313,7 @@ def input_voltage_bounds_cells(
     mutable_indices: Sequence[int] | Array | None = None,
     coupled: bool = True,
     tau: float = 1.0,
-    backend: str = "numpy",
+    backend: LIFBackend = LIFBackend.NUMPY,
     device: str | None = None,
 ) -> tuple[Array, Array]:
     """Bound first-layer voltages for many time cells at once."""
@@ -340,9 +341,9 @@ def input_voltage_bounds_cells(
         else:
             options.append(((0, 0, float(value)),))
 
-    if backend not in {"numpy", "torch"}:
+    if not isinstance(backend, LIFBackend):
         raise ValueError("backend must be numpy or torch")
-    if backend == "torch":
+    if backend is LIFBackend.TORCH:
         if torch is None:
             raise RuntimeError("Torch backend requested but torch is unavailable")
         target = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
@@ -555,6 +556,7 @@ def _classification_is_separated(
     output: LIFSpikeBounds,
     prediction: int,
     no_spike_time: float,
+    numerical_tolerance: float,
 ) -> tuple[bool, str]:
     if prediction < 0 or prediction >= output.earliest.size:
         return False, "baseline prediction is outside the output range"
@@ -570,13 +572,24 @@ def _classification_is_separated(
         competitor_earliest = min(float(earliest), no_spike_time)
         if not np.isfinite(competitor_earliest):
             competitor_earliest = no_spike_time
+        terminal_tie = (
+            prediction == 0
+            and target_latest == no_spike_time
+            and competitor_earliest == no_spike_time
+        )
+        if terminal_tie:
+            continue
+        gap = competitor_earliest - target_latest
         safe = (
-            competitor_earliest > target_latest
+            gap > numerical_tolerance
             if competitor < prediction
-            else competitor_earliest >= target_latest
+            else gap > numerical_tolerance
         )
         if not safe:
-            return False, f"class {competitor} may tie or precede the target"
+            return False, (
+                f"class {competitor} may tie, precede, or lie within the "
+                "numerical tolerance of the target"
+            )
     return True, "all competitor terminal-time bounds are separated"
 
 
@@ -596,8 +609,9 @@ def lif_bcibp_bound_node(
     time_step: float = 0.05,
     min_time_step: float | None = None,
     prediction: int | None = None,
-    backend: str = "numpy",
+    backend: LIFBackend = LIFBackend.NUMPY,
     device: str | None = None,
+    numerical_tolerance: float = 0.0,
 ) -> LIFBCIBPResult:
     """Sound subtree certificate for an arbitrary-depth feed-forward LIF SNN."""
     if not weights_list:
@@ -689,7 +703,7 @@ def lif_bcibp_bound_node(
         )
 
     robust, reason = _classification_is_separated(
-        layer_bounds[-1], int(prediction), no_spike_time
+        layer_bounds[-1], int(prediction), no_spike_time, numerical_tolerance
     )
     return LIFBCIBPResult(
         robust=robust,

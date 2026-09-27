@@ -14,19 +14,11 @@ import torch
 
 from goltz_lif_ttfs import GoeltzLIFNetwork
 from lif_bnb_ibp import canonical_shift_options, lif_bcibp_bound_node
+from lif_protocol import (
+    BOUND_METHODS, VERIFY_METHODS, VERIFY_VERDICTS, LIFBackend, LIFMethod,
+    LIFVerdict,
+)
 from utils.lif_ttfs_net import LIFLayerForwardResult, lif_ttfs_forward_batch
-
-
-VERDICTS = {"robust", "not_robust", "timeout", "numerical_unknown", "error"}
-METHODS = {
-    "exhaustive",
-    "bnb_no_bound",
-    "bnb_ordered",
-    "bnb_uncoupled",
-    "bnb_coupled",
-    "bnb_coupled_cache",
-}
-BOUND_METHODS = {"bnb_uncoupled", "bnb_coupled", "bnb_coupled_cache"}
 
 
 @dataclass(frozen=True)
@@ -36,6 +28,11 @@ class LIFModelSpec:
     threshold: float = 1.0
     input_min: float = 0.15
     input_max: float = 2.0
+    inference_deadline: float | None = None
+    dataset: str | None = None
+    num_time_levels: int | None = None
+    dataset_hash: str | None = None
+    split_hash: str | None = None
     checkpoint: str | None = None
     checkpoint_hash: str | None = None
     checkpoint_epoch: int | None = None
@@ -48,12 +45,18 @@ class LIFModelSpec:
         for index, weight in enumerate(self.weights):
             if weight.ndim != 2:
                 raise ValueError("all weights must be matrices")
+            if not np.isfinite(weight).all():
+                raise ValueError("all weights must be finite")
             if index and weight.shape[1] != self.weights[index - 1].shape[0]:
                 raise ValueError("incompatible layer dimensions")
         if self.tau <= 0.0 or self.threshold <= 0.0:
             raise ValueError("tau and threshold must be positive")
         if self.input_min >= self.input_max:
             raise ValueError("input_min must be smaller than input_max")
+        if self.inference_deadline is not None and self.inference_deadline <= self.input_max:
+            raise ValueError("inference_deadline must be later than input_max")
+        if self.num_time_levels is not None and self.num_time_levels < 2:
+            raise ValueError("num_time_levels must be at least two")
 
     @property
     def dims(self) -> tuple[int, ...]:
@@ -62,7 +65,15 @@ class LIFModelSpec:
     @property
     def no_spike_time(self) -> float:
         """Finite decoder deadline shared with the trained Torch model."""
+        if self.inference_deadline is not None:
+            return self.inference_deadline
         return max(10.0 * self.tau, self.input_max + 6.0 * self.tau)
+
+    @property
+    def eta(self) -> float | None:
+        if self.num_time_levels is None:
+            return None
+        return (self.input_max - self.input_min) / (self.num_time_levels - 1)
 
 
 @dataclass(frozen=True)
@@ -81,10 +92,10 @@ class LIFThreatSpec:
 
 @dataclass(frozen=True)
 class LIFVerifyConfig:
-    method: str = "bnb_coupled"
+    method: LIFMethod = LIFMethod.BNB_COUPLED
     bound_every: int = 100
     timeout_s: float = 300.0
-    backend: str = "numpy"
+    backend: LIFBackend = LIFBackend.NUMPY
     device: str | None = None
     time_step: float = 0.05
     min_time_step: float = 0.05
@@ -92,11 +103,11 @@ class LIFVerifyConfig:
     exact_batch_size: int = 256
 
     def __post_init__(self) -> None:
-        if self.method not in METHODS:
+        if not isinstance(self.method, LIFMethod) or self.method not in VERIFY_METHODS:
             raise ValueError(f"unknown method: {self.method}")
         if self.bound_every <= 0 or self.timeout_s <= 0.0:
             raise ValueError("bound_every and timeout_s must be positive")
-        if self.backend not in {"numpy", "torch"}:
+        if not isinstance(self.backend, LIFBackend):
             raise ValueError("backend must be numpy or torch")
         if not 0.0 < self.min_time_step <= self.time_step:
             raise ValueError("invalid time partition")
@@ -118,9 +129,9 @@ class LIFVerificationStats:
 
 @dataclass
 class LIFVerificationResult:
-    verdict: str
+    verdict: LIFVerdict
     baseline_prediction: int
-    method: str
+    method: LIFMethod
     budget: int
     shift_step: float
     elapsed_s: float
@@ -130,11 +141,15 @@ class LIFVerificationResult:
     error: str | None = None
 
     def __post_init__(self) -> None:
-        if self.verdict not in VERDICTS:
+        if not isinstance(self.verdict, LIFVerdict) or self.verdict not in VERIFY_VERDICTS:
             raise ValueError(f"invalid verdict: {self.verdict}")
+        if not isinstance(self.method, LIFMethod) or self.method not in VERIFY_METHODS:
+            raise ValueError(f"invalid verification method: {self.method}")
 
     def to_dict(self) -> dict[str, Any]:
         result = asdict(self)
+        result["verdict"] = self.verdict.value
+        result["method"] = self.method.value
         return result
 
 
@@ -161,16 +176,31 @@ def load_lif_model_spec(checkpoint: str | Path) -> LIFModelSpec:
         threshold=float(config["threshold"]),
         input_min=float(config["early"]),
         input_max=float(config["late"]),
+        inference_deadline=float(config.get(
+            "deadline",
+            max(10.0 * float(config["tau_syn"]),
+                float(config["late"]) + 6.0 * float(config["tau_syn"])),
+        )),
+        dataset=config.get("dataset"),
+        num_time_levels=(
+            int(config["num_time_levels"])
+            if config.get("num_time_levels") is not None else None
+        ),
+        dataset_hash=config.get("dataset_sha256"),
+        split_hash=config.get("split_sha256"),
         checkpoint=str(path),
         checkpoint_hash=digest,
         checkpoint_epoch=int(state["epoch"]),
-        checkpoint_accuracy=float(state["test_accuracy"]),
+        checkpoint_accuracy=(
+            float(state["test_accuracy"])
+            if state.get("test_accuracy") is not None else None
+        ),
     )
 
 
 def _prediction_and_margin(
     model: LIFModelSpec, input_times: np.ndarray
-) -> tuple[int, float]:
+) -> tuple[int, float, bool]:
     layers: list[LIFLayerForwardResult] = []
     prediction = int(
         lif_ttfs_forward_batch(
@@ -185,7 +215,8 @@ def _prediction_and_margin(
     output = layers[-1]
     ordered = np.sort(np.asarray(output.times).reshape(-1))
     margin = float(ordered[1] - ordered[0]) if ordered.size >= 2 else float("inf")
-    return prediction, margin
+    all_terminal = bool(np.all(np.asarray(output.times) == model.no_spike_time))
+    return prediction, margin, all_terminal
 
 
 def _sensitivity_order(
@@ -225,7 +256,7 @@ def _verify_batched_enumeration(
 
     torch_exact = None
     torch_device = None
-    if config.backend == "torch":
+    if config.backend is LIFBackend.TORCH:
         torch_device = torch.device(
             config.device or ("cuda" if torch.cuda.is_available() else "cpu")
         )
@@ -241,7 +272,7 @@ def _verify_batched_enumeration(
                     torch.as_tensor(weight, dtype=torch.float64, device=torch_device)
                 )
     def finish(
-        verdict: str,
+        verdict: LIFVerdict,
         reason: str,
         witness: dict[str, Any] | None = None,
     ) -> LIFVerificationResult:
@@ -261,16 +292,30 @@ def _verify_batched_enumeration(
         nonlocal numerical_seen
         if not batch_times:
             return None
-        if torch_exact is None:
-            predictions = np.asarray(
-                lif_ttfs_forward_batch(
-                    model.weights,
-                    np.asarray(batch_times, dtype=np.float64),
-                    tau_syn=model.tau,
-                    threshold=model.threshold,
-                    no_spike_time=model.no_spike_time,
-                )
+        numpy_layers: list[LIFLayerForwardResult] = []
+        numpy_predictions = np.asarray(
+            lif_ttfs_forward_batch(
+                model.weights,
+                np.asarray(batch_times, dtype=np.float64),
+                tau_syn=model.tau,
+                threshold=model.threshold,
+                no_spike_time=model.no_spike_time,
+                layer_results_return=numpy_layers,
             )
+        )
+        numpy_output = np.asarray(numpy_layers[-1].times)
+        numpy_ordered = np.sort(numpy_output, axis=1)
+        numpy_margins = (
+            numpy_ordered[:, 1] - numpy_ordered[:, 0]
+            if numpy_ordered.shape[1] >= 2
+            else np.full(len(batch_times), np.inf)
+        )
+        numpy_terminal = np.all(numpy_output == model.no_spike_time, axis=1)
+        if torch_exact is None:
+            predictions = numpy_predictions
+            margins = numpy_margins
+            all_terminal = numpy_terminal
+            backend_disagreement = np.zeros(len(batch_times), dtype=bool)
         else:
             with torch.no_grad():
                 output = torch_exact(
@@ -281,16 +326,39 @@ def _verify_batched_enumeration(
                     )
                 )[-1]
                 predictions = output.times.argmin(dim=1).cpu().numpy()
+                torch_output = output.times.cpu().numpy()
+                torch_ordered = np.sort(torch_output, axis=1)
+                torch_margins = (
+                    torch_ordered[:, 1] - torch_ordered[:, 0]
+                    if torch_ordered.shape[1] >= 2
+                    else np.full(len(batch_times), np.inf)
+                )
+                margins = np.minimum(numpy_margins, torch_margins)
+                all_terminal = numpy_terminal & np.all(
+                    torch_output == model.no_spike_time, axis=1
+                )
+                backend_disagreement = predictions != numpy_predictions
         stats.exact_forwards += len(batch_times)
         stats.nodes += len(batch_times)
         stats.maximum_depth = max(stats.maximum_depth, max(batch_depths))
         for row, prediction in enumerate(predictions):
+            if backend_disagreement[row]:
+                numerical_seen = True
+                continue
+            if (margins[row] <= config.numerical_tolerance
+                    and not all_terminal[row]):
+                numerical_seen = True
+                continue
             if int(prediction) == baseline_prediction:
                 continue
-            replay_prediction, margin = _prediction_and_margin(model, batch_times[row])
+            replay_prediction, margin, replay_all_terminal = _prediction_and_margin(
+                model, batch_times[row]
+            )
             stats.exact_forwards += 1
-            if replay_prediction == baseline_prediction:
+            if margin <= config.numerical_tolerance and not replay_all_terminal:
                 numerical_seen = True
+                continue
+            if replay_prediction == baseline_prediction:
                 continue
             shift_vector = batch_shifts[row].astype(int)
             witness = {
@@ -309,12 +377,12 @@ def _verify_batched_enumeration(
             batch_times.clear()
             batch_shifts.clear()
             batch_depths.clear()
-            return finish("not_robust", "exact adversarial shift replayed", witness)
+            return finish(LIFVerdict.NOT_ROBUST, "exact adversarial shift replayed", witness)
         batch_times.clear()
         batch_shifts.clear()
         batch_depths.clear()
         if time.perf_counter() >= deadline:
-            return finish("timeout", "per-sample timeout")
+            return finish(LIFVerdict.TIMEOUT, "per-sample timeout")
         return None
 
     def candidates(start_position: int, remaining: int, depth: int):
@@ -345,11 +413,11 @@ def _verify_batched_enumeration(
         return result
     if numerical_seen:
         return finish(
-            "numerical_unknown",
+            LIFVerdict.NUMERICAL_UNKNOWN,
             "only numerically tied prediction changes were encountered",
         )
     return finish(
-        "robust",
+        LIFVerdict.ROBUST,
         "complete canonical finite shift set exhausted",
     )
 def verify_lif_ttfs(
@@ -366,6 +434,8 @@ def verify_lif_ttfs(
     baseline = np.asarray(input_times, dtype=np.float64).reshape(-1)
     if baseline.size != model.dims[0]:
         raise ValueError("input dimension does not match model")
+    if not np.isfinite(baseline).all():
+        raise ValueError("input times must be finite")
     if (
         threat.input_min != model.input_min
         or threat.input_max != model.input_max
@@ -374,12 +444,21 @@ def verify_lif_ttfs(
     sys.setrecursionlimit(max(sys.getrecursionlimit(), baseline.size + 1000))
 
     try:
-        predicted, _ = _prediction_and_margin(model, baseline)
+        predicted, baseline_margin, baseline_all_terminal = _prediction_and_margin(
+            model, baseline
+        )
         stats.exact_forwards += 1
         if baseline_prediction is None:
             baseline_prediction = predicted
         elif int(baseline_prediction) != predicted:
             raise ValueError("provided baseline prediction does not match exact forward")
+        if (baseline_margin <= config.numerical_tolerance
+                and not baseline_all_terminal):
+            return LIFVerificationResult(
+                LIFVerdict.NUMERICAL_UNKNOWN, int(baseline_prediction), config.method,
+                threat.budget, threat.shift_step, time.perf_counter() - started,
+                stats, reason="baseline decoder margin is within numerical tolerance",
+            )
         all_options = [
             canonical_shift_options(
                 value,
@@ -396,10 +475,10 @@ def verify_lif_ttfs(
             if any(choice[0] != 0 for choice in choices)
         ]
         if config.method in {
-            "bnb_ordered",
-            "bnb_uncoupled",
-            "bnb_coupled",
-            "bnb_coupled_cache",
+            LIFMethod.BNB_ORDERED,
+            LIFMethod.BNB_UNCOUPLED,
+            LIFMethod.BNB_COUPLED,
+            LIFMethod.BNB_COUPLED_CACHE,
         }:
             ordered = _sensitivity_order(model, baseline, threat, all_options)
             order = [index for index in ordered if index in set(active)]
@@ -407,9 +486,9 @@ def verify_lif_ttfs(
             order = active
         stats.canonical_active_inputs = len(order)
         if config.method in {
-            "exhaustive",
-            "bnb_no_bound",
-            "bnb_ordered",
+            LIFMethod.EXHAUSTIVE,
+            LIFMethod.BNB_NO_BOUND,
+            LIFMethod.BNB_ORDERED,
         }:
             return _verify_batched_enumeration(
                 model,
@@ -433,7 +512,7 @@ def verify_lif_ttfs(
                 input_min=threat.input_min,
                 input_max=threat.input_max,
                 mutable_indices=order,
-                coupled=config.method != "bnb_uncoupled",
+                coupled=config.method is not LIFMethod.BNB_UNCOUPLED,
                 tau=model.tau,
                 threshold=model.threshold,
                 no_spike_time=model.no_spike_time,
@@ -442,10 +521,11 @@ def verify_lif_ttfs(
                 prediction=int(baseline_prediction),
                 backend=config.backend,
                 device=config.device,
+                numerical_tolerance=config.numerical_tolerance,
             )
             if time.perf_counter() >= started + config.timeout_s:
                 return LIFVerificationResult(
-                    "timeout",
+                    LIFVerdict.TIMEOUT,
                     int(baseline_prediction),
                     config.method,
                     threat.budget,
@@ -457,7 +537,7 @@ def verify_lif_ttfs(
             if certificate.robust:
                 stats.bound_prunes += 1
                 return LIFVerificationResult(
-                    "robust",
+                    LIFVerdict.ROBUST,
                     int(baseline_prediction),
                     config.method,
                     threat.budget,
@@ -479,7 +559,7 @@ def verify_lif_ttfs(
             )
         torch_dfs = None
         torch_dfs_device = None
-        if config.backend == "torch":
+        if config.backend is LIFBackend.TORCH:
             torch_dfs_device = torch.device(
                 config.device or ("cuda" if torch.cuda.is_available() else "cpu")
             )
@@ -517,7 +597,7 @@ def verify_lif_ttfs(
             nonlocal witness, numerical_seen
             check_deadline()
             if torch_dfs is None:
-                prediction, margin = _prediction_and_margin(model, current)
+                prediction, margin, all_terminal = _prediction_and_margin(model, current)
             else:
                 with torch.no_grad():
                     output = torch_dfs(
@@ -535,11 +615,17 @@ def verify_lif_ttfs(
                         if ordered.numel() >= 2
                         else float("inf")
                     )
+                    all_terminal = bool(torch.all(
+                        output.times[0] == model.no_spike_time
+                    ).item())
             stats.exact_forwards += 1
+            if margin <= config.numerical_tolerance and not all_terminal:
+                numerical_seen = True
+                return False
             if prediction == baseline_prediction:
                 return False
             if torch_dfs is not None:
-                replay_prediction, replay_margin = _prediction_and_margin(
+                replay_prediction, replay_margin, replay_all_terminal = _prediction_and_margin(
                     model, current
                 )
                 stats.exact_forwards += 1
@@ -547,6 +633,10 @@ def verify_lif_ttfs(
                     numerical_seen = True
                     return False
                 margin = min(margin, replay_margin)
+                all_terminal = all_terminal and replay_all_terminal
+            if margin <= config.numerical_tolerance and not all_terminal:
+                numerical_seen = True
+                return False
             cost = int(np.abs(shifts.astype(np.int64)).sum())
             witness = {
                 "shift_vector": shifts.astype(int).tolist(),
@@ -577,7 +667,7 @@ def verify_lif_ttfs(
             stats.nodes += 1
             stats.maximum_depth = max(stats.maximum_depth, position)
 
-            if config.method == "bnb_coupled_cache":
+            if config.method is LIFMethod.BNB_COUPLED_CACHE:
                 sparse = tuple(int(value) for value in shifts if value)
                 if sparse in state_cache:
                     stats.state_cache_hits += 1
@@ -591,7 +681,7 @@ def verify_lif_ttfs(
             )
             if use_bound:
                 key = state_key(position, remaining)
-                cached = bound_cache.get(key) if config.method == "bnb_coupled_cache" else None
+                cached = bound_cache.get(key) if config.method is LIFMethod.BNB_COUPLED_CACHE else None
                 if cached is not None:
                     stats.bound_cache_hits += 1
                     if cached:
@@ -607,7 +697,7 @@ def verify_lif_ttfs(
                         input_min=threat.input_min,
                         input_max=threat.input_max,
                         mutable_indices=order[position:],
-                        coupled=config.method != "bnb_uncoupled",
+                        coupled=config.method is not LIFMethod.BNB_UNCOUPLED,
                         tau=model.tau,
                         threshold=model.threshold,
                         no_spike_time=model.no_spike_time,
@@ -616,9 +706,10 @@ def verify_lif_ttfs(
                         prediction=int(baseline_prediction),
                         backend=config.backend,
                         device=config.device,
+                        numerical_tolerance=config.numerical_tolerance,
                     )
                     check_deadline()
-                    if config.method == "bnb_coupled_cache":
+                    if config.method is LIFMethod.BNB_COUPLED_CACHE:
                         bound_cache[key] = certificate.robust
                     if certificate.robust:
                         stats.bound_prunes += 1
@@ -645,7 +736,7 @@ def verify_lif_ttfs(
             found = dfs(0, threat.budget)
         except VerificationTimeout:
             return LIFVerificationResult(
-                "timeout",
+                LIFVerdict.TIMEOUT,
                 int(baseline_prediction),
                 config.method,
                 threat.budget,
@@ -656,7 +747,7 @@ def verify_lif_ttfs(
             )
         if found:
             return LIFVerificationResult(
-                "not_robust",
+                LIFVerdict.NOT_ROBUST,
                 int(baseline_prediction),
                 config.method,
                 threat.budget,
@@ -668,7 +759,7 @@ def verify_lif_ttfs(
             )
         if numerical_seen:
             return LIFVerificationResult(
-                "numerical_unknown",
+                LIFVerdict.NUMERICAL_UNKNOWN,
                 int(baseline_prediction),
                 config.method,
                 threat.budget,
@@ -678,7 +769,7 @@ def verify_lif_ttfs(
                 reason="only numerically tied prediction changes were encountered",
             )
         return LIFVerificationResult(
-            "robust",
+            LIFVerdict.ROBUST,
             int(baseline_prediction),
             config.method,
             threat.budget,
@@ -689,7 +780,7 @@ def verify_lif_ttfs(
         )
     except Exception as error:
         return LIFVerificationResult(
-            "error",
+            LIFVerdict.ERROR,
             int(baseline_prediction if baseline_prediction is not None else -1),
             config.method,
             threat.budget,

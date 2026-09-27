@@ -1,27 +1,33 @@
-# Adversarial Robustness Verification for Spiking Neural Networks at Scale
+# Adversarial Robustness Verification for Time-to-First-Spike Spiking Neural Networks
 
-Reference implementation for the paper *Adversarial Robustness Verification
-for Spiking Neural Networks at Scale* (NeurIPS 2026 submission, double-blind).
+Reference implementation accompanying a post-submission working revision of
+the NeurIPS 2026 TTFS verification manuscript. The pre-edit local PDF is
+preserved in [the manuscript archive](../submissions/neurips-2026/README.md).
 
 The verifier checks local adversarial robustness of TTFS (time-to-first-spike)
 spiking neural networks against an L¹-bounded perturbation of input spike
-times. Every reported verdict is sound and complete (matches an exhaustive
-DFS oracle on every tested configuration).
+times. BC-IBP and CLEB provide sufficient bounds; a completed exhaustive
+search decides the finite threat set. The historical IF filter results and
+their soundness limitations are recorded in
+[results-if.md](../lat.md/results-if.md).
 
-The pipeline composes four sound primitives into one depth-first BnB
-driver:
+The historical IF benchmark combines the following components with a
+depth-first BnB driver:
 
 1. **Incremental voltage caching** — rank-1 update of the hidden
    potential on each branch/unbranch (paper §4).
-2. **Voltage-margin temporal-causality filter** — drops pixels whose
-   weight is below every threshold margin (paper §4).
-3. **Why not linear envelopes?** — vacuous-envelope theorem ruling out
-   CROWN-style bounds on the step activation (paper §5.1; Fig. 1).
-4. **Budget-Coupled IBP (BC-IBP)** — 0/1-knapsack DP per `(h, t)`
+2. **Voltage-margin temporal-causality filter** — restricts the active input
+   set in the benchmark configuration; its general soundness is unresolved
+   (paper §4 and [filter audit](../lat.md/results-if.md#soundness-status)).
+3. **Budget-Coupled IBP (BC-IBP)** — 0/1-knapsack DP per `(h, t)`
    that certifies pruning under the joint L¹ budget (paper §5.2).
-5. **Cross-Layer Exact Bound (CLEB)** — input-perturbation enumeration
+4. **Cross-Layer Exact Bound (CLEB)** — input-perturbation enumeration
    for multi-hidden networks at Δ ≤ 2; sound and tight by Theorem 4
    (paper §5.3).
+
+The local linear-envelope analysis shows that an ambiguous step activation
+has a unit gap at the threshold; it does not rule out tighter relational
+or network-level CROWN-style methods (paper §5.1).
 
 Z3 (QF-LIRA) and PuLP/CBC (big-M MILP) encodings are included as
 principled sound-and-complete baselines (paper §3).
@@ -137,8 +143,8 @@ Verifier environment variables (defaults shown in parentheses):
 
 | Variable | Default | Effect |
 | --- | --- | --- |
-| `SNN_BNB_LEGACY_ACTIVE_SET` | 0 | Sound voltage-margin filter (set 1 for Δ ≥ 2) |
-| `SNN_BNB_EFFICIENT` | 1 | Heuristic active-set (set 0 to use only the sound filter) |
+| `SNN_BNB_LEGACY_ACTIVE_SET` | 0 | Historical temporal cutoff; empirically audited but not proved sound for all inputs |
+| `SNN_BNB_EFFICIENT` | 1 | Single-pixel sensitivity filter; unsound for Δ ≥ 2, so set 0 for verification claims |
 | `SNN_BNB_IBP` | 0 | Enable BC-IBP |
 | `SNN_BNB_IBP_COUPLED` | 0 | Use the budget-coupled knapsack DP (paper §5.2); =0 reproduces the uncoupled IBP ablation row |
 | `SNN_BNB_IBP_EVERY` | 100 | Call BC-IBP every K visits (paper: κ = 100) |
@@ -165,7 +171,7 @@ All drivers use `--seed 42`, 10 samples per configuration, and a
 | **Table 5** (App. C.2 small-N detail) | Same as Table 1; `result_analysis.ipynb` aggregates. |
 | **Table 6** (App. C.3 κ sweep on sample 9144) | `for K in 10 20 50 100 200 500 1000; do SNN_BNB_IBP_EVERY=$K python batch_test.py -p kappa_$K --test-type mnist --np --n-hidden-neurons 500 --delta-max 2 --num-samples 1 --manual-indices 9144 --num-steps 5; done` |
 | **Table 7** (App. C.4 per-sample n_h = 500, Δ = 2) | Subset of `delta_high_benchmark.py` output, rendered by `result_analysis.ipynb`. |
-| **Figure 1** (vacuous envelope) | TikZ figure in [paper/main.tex](../paper/main.tex), no script. |
+| **Figure 1** (local linear envelope) | TikZ figure in [paper/main.tex](../paper/main.tex), no script. |
 | **Figure 2** (App. C.5 SMT/MILP scalability) | `result_analysis.ipynb` reads the `realistic_bench_*.json` files. |
 | **Figure 3** (App. C.6 temporal-sparsity scatter) | `python temporal_sparsity_analysis.py` |
 | **Figure 4** (verifier overview) | TikZ figure in `paper/main.tex`, no script. |
@@ -196,46 +202,40 @@ Appendix C.7.
 
 All other code is original.
 
-## Continuous-time LIF BnB
+## Continuous-time LIF extension
 
-The LIF verifier is separate from the cumulative-IF pipeline:
+The LIF code implements reset-free, feed-forward, first-spike dynamics with
+equal membrane and synaptic time constants:
 
-- `lif_bnb_ibp.py` implements sound alpha-PSP interval bounds, subtree MCKP,
-  NumPy/Torch backends, adaptive time cells, and recursive multilayer propagation.
-- `lif_bnb.py` implements complete finite-domain DFS/BnB. A `robust` verdict is
-  emitted only after every canonical integer time-shift assignment is either
-  evaluated exactly or removed by a sound bound.
-- `lif_bnb_experiments.py` runs resumable h350 paper-protocol experiments and
-  writes one fsynced JSON object per completed job under `bench_results/lif/`.
+- `lif_bnb_ibp.py` computes continuous-time alpha-PSP bounds and propagates
+  first-spike intervals through later layers.
+- `lif_bnb.py` searches the finite input-shift set by DFS/BnB.
+- `lif_bnb_experiments.py` reads `lif_paper_manifest.json`, selects immutable
+  checkpoint snapshots, and records jobs in resumable JSONL.
 
-The reference checkpoint is
-`/data/SNN-Verification-Optimization/models/lif_goltz_ct_784_350_10_seed0/best.pt`.
-The default runner requires the epoch-146 (97.51%) SHA-256
-`999803bf6315bc7379844cb01c833b2ff526ff2a83b25688fea3c31eda0ceba6`
-and snapshots it to `bench_results/lif/checkpoints/<sha256>.pt` before workers
-start. This prevents a concurrently running trainer from mixing checkpoints.
-For its `[0.15, 2.0]` input interval and the paper's `T=5` protocol, one
-integer shift is `eta=(2.0-0.15)/(5-1)=0.4625`.
+The number of input levels $Q$ determines the time-bin step
+$\eta=1.85/(Q-1)$ on $[0.15,2.0]$; the inference deadline is separately
+$T_{\mathrm{end}}=10$. The decoder uses output first-spike times and
+lowest-index ties, including class 0 when every output is silent. Silent
+hidden neurons do not propagate a terminal sentinel. See
+[model.md](../lat.md/model.md) and the
+[experiment protocol](../lat.md/experiments.md).
 
-Exact forward and BC-IBP use the finite-horizon decoder specified in
-[`lat.md`](../lat.md): an output that does not spike before the deadline has
-terminal time `T`; `argmin` resolves ties by output index, so an all-silent
-output is classified as class 0. Terminal sentinels are never propagated as
-hidden-layer spikes.
+The earlier h350 checkpoint is a smoke test because its inputs did not reuse
+the IF time bins. Eligible primary checkpoints and current provisional
+results are listed in [results.md](../lat.md/results.md). The verification
+matrix has `width`, `budget`, `ablation`, `kappa`, `per_sample`,
+`cross_dataset`, `cleb`, and `sparsity` suites; `manifest` reports checkpoint
+coverage without running verification. For example, from the repository root:
 
 ```bash
-PYTHONPATH=code /opt/conda/envs/snn-verification/bin/python code/test_lif_bnb.py
-PYTHONPATH=code /opt/conda/envs/snn-verification/bin/python code/lif_bnb_experiments.py --suite pilot --backend torch
-PYTHONPATH=code /opt/conda/envs/snn-verification/bin/python code/lif_bnb_experiments.py --suite table1 --workers 8
-PYTHONPATH=code /opt/conda/envs/snn-verification/bin/python code/lif_bnb_experiments.py --suite scaling --workers 8
-PYTHONPATH=code /opt/conda/envs/snn-verification/bin/python code/lif_bnb_experiments.py --suite kappa --workers 7
-PYTHONPATH=code /opt/conda/envs/snn-verification/bin/python code/lif_bnb_experiments.py --suite incidence --workers 8
+PYTHONPATH=code python code/lif_bnb_experiments.py \
+  --suite manifest \
+  --checkpoint-map results/lif_paper_provisional_h200/checkpoint_map_selection.json \
+  --results-dir results/lif_paper_provisional_h200
 ```
 
-Verdicts are `robust`, `not_robust`, `timeout`, `numerical_unknown`, or
-`error`. Every `not_robust` row contains a full integer shift vector, sparse
-shift map, perturbed spike times, L1 cost, and independently replayed
-checkpoint prediction. SMT/MILP rows and experiments lacking a LIF checkpoint
-are explicitly represented in `coverage_manifest.json` as `N/A` or
-`pending_checkpoint`; they are never silently compared with a discretized
-surrogate.
+LIF BC-IBP soundness and numerical enclosure remain under audit. Its results
+are marked `provisional_pending_soundness_audit` and are not evidence of the
+IF manuscript's speedups. The current proof draft is
+[`lif_soundness_draft.tex`](../lif_soundness_draft.tex).

@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "payloads_committed": false,
+  "datasets": {
+    "nmnist": {
+      "official_page": "https://www.garrickorchard.com/datasets/n-mnist",
+      "license": "CC-BY-SA-4.0",
+      "license_source": "https://www.garrickorchard.com/datasets/n-mnist",
+      "citation": "Orchard et al., Frontiers in Neuroscience 9:437, 2015",
+      "manual_download": false,
+      "archives": [
+        {"path": "data/nmnist/Train.zip", "url": "https://data.mendeley.com/public-files/datasets/468j46mzdv/files/39c25547-014b-4137-a934-9d29fa53c7a0/file_downloaded", "md5": "20959b8e626244a1b502305a9e6e2031"},
+        {"path": "data/nmnist/Test.zip", "url": "https://data.mendeley.com/public-files/datasets/468j46mzdv/files/05a4d654-7e03-4c15-bdfa-9bb2bcbea494/file_downloaded", "md5": "69ca8762b2fe404d9b9bad1103e97832"}
+      ],
+      "cache": "data/nmnist/nmnist_ttfs_T5.npz"
+    },
+    "dvs_gesture": {
+      "official_page": "https://research.ibm.com/interactive/dvsgesture",
+      "download_page": "https://ibm.ent.box.com/s/3hiq58ww1pbbjrinh367ykfdf60xsfm8/folder/50167556794",
+      "license": "CC-BY-4.0",
+      "license_file": "LICENSE.txt",
+      "license_file_md5": "065e10099753156f18f51941e6e44b66",
+      "citation": "Amir et al., CVPR 2017",
+      "manual_download": true,
+      "archives": [
+        {"path": "data/dvsgesture/DvsGesture.tar.gz", "md5": "8a5c71fb11e24e5ca5b11866ca6c00a1"}
+      ],
+      "cache": "data/dvsgesture/dvsgesture_ttfs_T5.npz"
+    },
+    "cifar10_dvs": {
+      "official_page": "https://figshare.com/articles/dataset/CIFAR10-DVS_New/4724671/2",
+      "license": "CC-BY-4.0",
+      "citation": "Li et al., Frontiers in Neuroscience 11:309, 2017",
+      "manual_download": false,
+      "archives": [
+        {"path": "data/cifar10_dvs/official_archive/airplane.zip", "url": "https://ndownloader.figshare.com/files/7712788", "md5": "0afd5c4bf9ae06af762a77b180354fdd"},
+        {"path": "data/cifar10_dvs/official_archive/automobile.zip", "url": "https://ndownloader.figshare.com/files/7712791", "md5": "8438dfeba3bc970c94962d995b1b9bdd"},
+        {"path": "data/cifar10_dvs/official_archive/bird.zip", "url": "https://ndownloader.figshare.com/files/7712794", "md5": "a9c207c91c55b9dc2002dc21c684d785"},
+        {"path": "data/cifar10_dvs/official_archive/cat.zip", "url": "https://ndownloader.figshare.com/files/7712812", "md5": "52c63c677c2b15fa5146a8daf4d56687"},
+        {"path": "data/cifar10_dvs/official_archive/deer.zip", "url": "https://ndownloader.figshare.com/files/7712815", "md5": "b6bf21f6c04d21ba4e23fc3e36c8a4a3"},
+        {"path": "data/cifar10_dvs/official_archive/dog.zip", "url": "https://ndownloader.figshare.com/files/7712818", "md5": "f379ebdf6703d16e0a690782e62639c3"},
+        {"path": "data/cifar10_dvs/official_archive/frog.zip", "url": "https://ndownloader.figshare.com/files/7712842", "md5": "cad6ed91214b1c7388a5f6ee56d08803"},
+        {"path": "data/cifar10_dvs/official_archive/horse.zip", "url": "https://ndownloader.figshare.com/files/7712851", "md5": "e7cbbf77bec584ffbf913f00e682782a"},
+        {"path": "data/cifar10_dvs/official_archive/ship.zip", "url": "https://ndownloader.figshare.com/files/7712836", "md5": "41c7bd7d6b251be82557c6cce9a7d5c9"},
+        {"path": "data/cifar10_dvs/official_archive/truck.zip", "url": "https://ndownloader.figshare.com/files/7712839", "md5": "89f3922fd147d9aeff89e76a2b0b70a7"}
+      ],
+      "cache": "data/cifar10_dvs/cifar10dvs_ttfs_T5.npz"
+    }
+  }
+}

@@ -10,7 +10,6 @@ from lif_bnb import (
     LIFModelSpec,
     LIFThreatSpec,
     LIFVerifyConfig,
-    METHODS,
     verify_lif_ttfs,
 )
 from lif_bnb_ibp import (
@@ -18,6 +17,7 @@ from lif_bnb_ibp import (
     input_voltage_bounds_cells,
     lif_bcibp_bound_node,
 )
+from lif_protocol import VERIFY_METHODS, LIFMethod, LIFVerdict
 from utils.lif_ttfs_net import lif_ttfs_forward_batch
 
 
@@ -56,7 +56,7 @@ class FullLIFBnBTests(unittest.TestCase):
             input_max=1.5,
         )
         threat = LIFThreatSpec(1, 0.4, 0.0, 1.5)
-        for method in ("exhaustive", "bnb_coupled"):
+        for method in (LIFMethod.EXHAUSTIVE, LIFMethod.BNB_COUPLED):
             with self.subTest(method=method):
                 result = verify_lif_ttfs(
                     model,
@@ -65,7 +65,7 @@ class FullLIFBnBTests(unittest.TestCase):
                     LIFVerifyConfig(method=method, bound_every=1, timeout_s=30.0),
                 )
                 self.assertEqual(result.baseline_prediction, 0)
-                self.assertEqual(result.verdict, "robust")
+                self.assertIs(result.verdict, LIFVerdict.ROBUST)
 
     def test_batched_cell_mckp_contains_complete_enumeration(self) -> None:
         starts = np.asarray([0.0, 0.5, 1.0, 1.5])
@@ -126,10 +126,10 @@ class FullLIFBnBTests(unittest.TestCase):
             self.model,
             self.times,
             threat,
-            LIFVerifyConfig(method="exhaustive", timeout_s=30.0),
+            LIFVerifyConfig(method=LIFMethod.EXHAUSTIVE, timeout_s=30.0),
         )
-        self.assertIn(oracle.verdict, {"robust", "not_robust"})
-        for method in sorted(METHODS - {"exhaustive"}):
+        self.assertIn(oracle.verdict, {LIFVerdict.ROBUST, LIFVerdict.NOT_ROBUST})
+        for method in sorted(VERIFY_METHODS - {LIFMethod.EXHAUSTIVE}):
             with self.subTest(method=method):
                 result = verify_lif_ttfs(
                     self.model,
@@ -144,7 +144,7 @@ class FullLIFBnBTests(unittest.TestCase):
                     ),
                 )
                 self.assertEqual(result.verdict, oracle.verdict)
-                if result.verdict == "not_robust":
+                if result.verdict is LIFVerdict.NOT_ROBUST:
                     self.assertLessEqual(result.witness["l1_cost"], threat.budget)
                     replay = np.asarray(result.witness["perturbed_times"])
                     replay_prediction = int(lif_ttfs_forward_batch(self.weights, replay))

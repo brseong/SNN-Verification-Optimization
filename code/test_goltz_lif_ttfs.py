@@ -146,6 +146,31 @@ def test_crossing_after_deadline_is_terminal_no_spike() -> None:
     assert float(numpy_result.times.item()) == 0.3
 
 
+def test_crossing_immediately_before_at_and_after_deadline() -> None:
+    probe = GoeltzLIFLayer(1, 1, weight_std=0.0, no_spike_time=10.0).double()
+    with torch.no_grad():
+        probe.weight.fill_(3.0)
+    input_time = torch.tensor([[0.2]], dtype=torch.float64)
+    crossing = float(probe(input_time).times.item())
+    for deadline, expected_spike in (
+        (np.nextafter(crossing, np.inf), True),
+        (crossing, False),
+        (np.nextafter(crossing, -np.inf), False),
+    ):
+        layer = GoeltzLIFLayer(
+            1, 1, weight_std=0.0, no_spike_time=float(deadline)
+        ).double()
+        with torch.no_grad():
+            layer.weight.fill_(3.0)
+        torch_result = layer(input_time)
+        numpy_result = lif_first_spike_layer(
+            input_time.numpy(), layer.weight.detach().numpy(),
+            no_spike_time=float(deadline),
+        )
+        assert bool(torch_result.spiked.item()) is expected_spike
+        assert bool(numpy_result.spiked.item()) is expected_spike
+
+
 def test_silent_neuron_uses_no_spike_sentinel() -> None:
     layer = GoeltzLIFLayer(2, 1, weight_std=0.0, no_spike_time=7.0).double()
     with torch.no_grad():
@@ -153,3 +178,14 @@ def test_silent_neuron_uses_no_spike_sentinel() -> None:
     result = layer(torch.tensor([[0.1, 0.2]], dtype=torch.float64))
     assert not bool(result.spiked.item())
     assert float(result.times.item()) == 7.0
+
+
+if __name__ == "__main__":
+    tests = sorted(
+        (name, value) for name, value in globals().items()
+        if name.startswith("test_") and callable(value)
+    )
+    for name, test in tests:
+        test()
+        print(f"{name}: ok")
+    print(f"ran {len(tests)} tests")
