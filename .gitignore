@@ -7,6 +7,7 @@ Models/
 
 # Z3 cached SMT expression dumps (>50 MB each)
 /results/cache/
+/archive/legacy_baseline/eqn/
 
 # Logs and run artifacts
 /results/log/
