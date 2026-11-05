@@ -58,7 +58,7 @@ Each representative dataset completed twelve 30-epoch screening configurations; 
 | DVS Gesture | 12 | 65.25% | 52.78% | lr .005, $\xi$ .1, noise 1 bin |
 | CIFAR10-DVS | 12 | 28.38% | 26.00% | lr .0025, $\xi$ .1, noise .5 bin |
 
-The individual screening artifacts remain under `models/lif_screen_*`; they
+The individual screening artifacts remain under `models/lif/lif_screen_*`; they
 are not eligible for the primary verification tables.
 
 ## Extended training candidates
@@ -271,7 +271,7 @@ collapse described in [[verification#Current tightness limitation]].
 
 The ledger is derived from immutable or append-only artifacts; detailed per-sample records remain in their machine-readable sources.
 
-At this snapshot, all 95 completed `models/*/result.json` files are accounted
+At this snapshot, all 95 completed `models/lif/*/result.json` files are accounted
 for: 72 screens, 12 extended finalists, eight completed depth/convolution
 follow-ups, and three LIF smoke models. The running CIFAR convolutional job has
 no `result.json` yet. The verification ledger accounts for all 562 summary rows.
@@ -281,5 +281,5 @@ no `result.json` yet. The verification ledger accounts for all 562 summary rows.
 - Verification summaries: `results/lif_paper_provisional_h200/*_summary.json`
 - Per-sample verification: `results/lif_paper_provisional_h200/*.jsonl`
 - Three-core aggregate: `results/lif_paper_provisional_h200/repeated_summary.json`
-- Training results: `models/*/result.json`
+- Training results: `models/lif/*/result.json`
 - Deep/conv queue history: `results/deep_conv_training/status.jsonl`

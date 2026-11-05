@@ -28,7 +28,7 @@ do
           # do
             for strategy in "${strategies[@]}"
             do
-              script="python batch_test.py -p ${encoding} --delta-max ${delta} --test-type ${test_type} --${solver} ${strategy} --num-samples 14 --n-hidden-neurons ${hidden_neuron} --num-steps ${num_steps} --repeat ${repeat}"
+              script="python -m snnverify if -p ${encoding} --delta-max ${delta} --test-type ${test_type} --${solver} ${strategy} --num-samples 14 --n-hidden-neurons ${hidden_neuron} --num-steps ${num_steps} --repeat ${repeat}"
               echo $script
               $script &
             done

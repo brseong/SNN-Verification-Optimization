@@ -52,8 +52,8 @@ crossing; $W_{-1}$ gives the later falling crossing. The neuron emits the
 earliest valid candidate strictly before the deadline.
 
 The training and NumPy reference implementations are
-[[code/goltz_lif_ttfs.py#GoeltzLIFLayer#forward]] and
-[[code/utils/lif_ttfs_net.py#lif_first_spike_layer]].
+[[code/snnverify/models/lif_torch.py#GoeltzLIFLayer#forward]] and
+[[code/snnverify/models/lif_numpy.py#lif_first_spike_layer]].
 
 ## Input times and deadline
 

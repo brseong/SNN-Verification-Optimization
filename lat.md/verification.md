@@ -24,7 +24,7 @@ Every continuous time cell is bounded using the exact extrema of the alpha kerne
 For age interval $[a^-,a^+]$, the minimum comes from an endpoint or zero in
 the noncausal region. The maximum comes from an endpoint or the unique peak
 $1/e$ when $\tau_s\in[a^-,a^+]$. Signed weights reverse endpoints when
-negative. The implementation is [[code/lif_bnb_ibp.py#alpha_psp_interval]].
+negative. The implementation is [[code/snnverify/verification/lif_bounds.py#alpha_psp_interval]].
 
 ## Budget-coupled first layer
 
@@ -61,7 +61,7 @@ BnB prunes only with a sound decoder certificate; otherwise it continues until a
 A failed interval certificate means only that the subtree is unknown. A
 replayed class change proves `not_robust`; exhaustive completion proves
 `robust` even if the bound never prunes. The driver is
-[[code/lif_bnb.py#verify_lif_ttfs]].
+[[code/snnverify/verification/lif_bnb.py#verify_lif_ttfs]].
 
 For $\Delta\le2$, LIF-CLEB batch-enumerates the baseline, all single moves,
 all cost-two moves, and all pairs of distinct cost-one moves. It is an exact
@@ -81,7 +81,7 @@ The proof must establish:
 6. canonical-set completeness and safe BnB pruning; and
 7. LIF-CLEB completeness for $\Delta\le2$.
 
-The theorem draft is maintained separately in `lif_soundness_draft.tex`.
+The theorem draft is maintained separately in `paper/lif_soundness_draft.tex`.
 
 ## Numerical soundness
 

@@ -181,7 +181,7 @@ The paper draft and final test-split reruns are the authoritative human-readable
 
 - Main IF tables: `paper/main.tex`, Tables `scaling`, `ablation`, `main-results`, `cleb`, `every`, and `per-sample`
 - Reviewer report: `reports/openreview_experiment_report.md`
-- Final incidence: `code/bench_results/reviewer_incidence_exact_test_20260727.json`
-- CLEB scaling: `code/bench_results/cleb_scaling_20260724.json`
-- Budget pilot: `code/bench_results/reviewer_delta_scaling_test_20260724.json`
+- Final incidence: `results/bench/reviewer_incidence_exact_test_20260727.json`
+- CLEB scaling: `results/bench/cleb_scaling_20260724.json`
+- Budget pilot: `results/bench/reviewer_delta_scaling_test_20260724.json`
 - Filter audit: `reports/filter_soundness_rerun_results.md`

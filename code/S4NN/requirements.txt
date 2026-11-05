@@ -1,2 +1,0 @@
-python-mnist
-cupy-cuda11x

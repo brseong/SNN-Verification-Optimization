@@ -1,3 +1,6 @@
 [submodule "Temporal-Coded-Deep-SNN"]
 	path = Temporal-Coded-Deep-SNN
 	url = https://github.com/brseong/Temporal-Coded-Deep-SNN.git
+[submodule "external/ETTFS"]
+	path = external/ETTFS
+	url = https://github.com/CheKaiWei/ETTFS.git

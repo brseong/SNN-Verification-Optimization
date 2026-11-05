@@ -19,7 +19,7 @@ project-local issue map is `reports/openreview_rebuttal_checklist.md`;
 about reviewer concerns, not an authority for adopting new notation.
 
 This pass covered `paper/main.tex`, `paper/checklist.tex`, the two active
-READMEs, first-party `code/*.py` text, the rebuttal drafts, `lif_soundness_draft.tex`,
+READMEs, first-party `code/*.py` text, the rebuttal drafts, `paper/lif_soundness_draft.tex`,
 and the LAT model, verification, experiment, and result documents. Historical
 conference versions, vendored libraries, raw datasets, saved logs, and the
 original review PDF were inspected for context but were not rewritten.
@@ -70,7 +70,7 @@ These source edits address conflicts whose meaning was fixed by the existing def
   soundness status; the LIF verifier status is provisional; the decoder
   link points to [[model]]; input levels $Q$ and deadline
   $T_{\mathrm{end}}$ are distinguished.
-- [[model]] and `lif_soundness_draft.tex`: the firing threshold is $\theta$,
+- [[model]] and `paper/lif_soundness_draft.tex`: the firing threshold is $\theta$,
   the decoder uses $s_{L,k}$, and the deadline consistently uses
   $T_{\mathrm{end}}$.
 - `paper/checklist.tex`: the Claims and Theory answers are marked ``No'' in
@@ -78,7 +78,7 @@ These source edits address conflicts whose meaning was fixed by the existing def
   statement and proof.
 
 The reusable pattern list is
-`scripts/verification/terminology_lexicon.json`. It checks known rejected
+`lat.md/terminology_lexicon.json`. It checks known rejected
 forms and reports candidate acronyms for manual review; it does not define
 new scientific terms.
 
@@ -110,14 +110,14 @@ Run the skill checker over the active manuscript and first-party surfaces, then 
 
 ```bash
 python3 /root/.codex/skills/terminology-preflight/scripts/check_terms.py \
-  --lexicon scripts/verification/terminology_lexicon.json \
+  --lexicon lat.md/terminology_lexicon.json \
   --surface manuscript \
   paper/main.tex paper/checklist.tex paper/README.md code/README.md \
-  lif_soundness_draft.tex lat.md/model.md lat.md/verification.md \
+  paper/lif_soundness_draft.tex lat.md/model.md lat.md/verification.md \
   lat.md/experiments.md lat.md/results.md lat.md/results-if.md \
   reports/rebuttal_*_draft.md code/*.py
 ```
 
-`paper/` and `reports/` are currently ignored by Git, so those working-source
+`paper/` (except `paper/lif_soundness_draft.tex`) and `reports/` are currently ignored by Git, so those working-source
 edits require explicit inclusion if this revision is later committed. The
 archived PDF is outside those ignored directories and can be tracked normally.

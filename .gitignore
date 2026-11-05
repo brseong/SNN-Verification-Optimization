@@ -2,12 +2,6 @@
 data/
 models/
 Models/
-/code/data
-/code/models
-/code/Models
-/code/data/
-/code/models/
-/code/Models/
 *.pth
 **/*.zip
 
@@ -16,8 +10,8 @@ eqn/
 code/eqn/
 
 # Logs and run artifacts
-code/log/
-code/bench_results/
+/results/log/
+/results/bench/
 *.log
 *.err
 *.out
@@ -38,9 +32,13 @@ venv/
 .DS_Store
 src/
 
-# Archived material — kept locally, not committed
-archive/
-/paper/
+# Packaging artifacts
+*.egg-info/
+/build/
+/dist/
+
+# Manuscripts and reports kept locally
+/paper/*
 /reports/
 /poster_sigpl
 /log.zip
