@@ -37,7 +37,7 @@ print = lambda x: logging.getLogger().info(x) or stdout(x)
 print(f"neurons in layers {neurons_in_layers}, number of steps {num_steps}")
 
 print('Reading Model')
-net_dict = torch.load(f'{location}/models/model_{num_steps}_{"_".join([str(i) for i in neurons_in_layers])}.pth')
+net_dict = torch.load(f'{model_location}/model_{num_steps}_{"_".join([str(i) for i in neurons_in_layers])}.pth')
 net = Net(layers=neurons_in_layers)
 net.load_state_dict(net_dict)
 print('Model loaded')

@@ -1,4 +1,4 @@
-from snnverify.paths import DATA_ROOT, LOG_ROOT, PROJECT_ROOT
+from snnverify.paths import DATA_ROOT, EQN_CACHE_ROOT, LEGACY_MODEL_ROOT, LOG_ROOT, PROJECT_ROOT
 import snnverify.vendor.snntorch as snn
 from snnverify.vendor.snntorch import spikeplot as splt
 from snnverify.vendor.snntorch import spikegen
@@ -19,6 +19,8 @@ import itertools
 batch_size = 128
 data_path = str(DATA_ROOT)
 location = str(PROJECT_ROOT)
+model_location = str(LEGACY_MODEL_ROOT)
+eqn_location = str(EQN_CACHE_ROOT)
 neurons_in_layers = (3*32*32, 512, 10)
 num_steps = 25
 beta = 0.95

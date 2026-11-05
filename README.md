@@ -41,7 +41,8 @@ SCNN6 suite의 뉴런 컴파일에는 시스템 C++ compiler(`g++`)가 필요합
 
 Editable 설치 후에는 실행 위치와 무관하게 저장소의 `data/`, `models/`를
 찾습니다. 실행 로그는 `results/log/` 한 곳에 저장하고,
-벤치마크 결과는 `results/bench/`를 사용합니다.
+벤치마크 결과는 `results/bench/`, IF Z3 식 캐시는 `results/cache/eqn/`을
+사용합니다.
 
 체크포인트는 모델 계열별로 `models/` 아래에 나뉩니다
 (경로 상수는 `snnverify/paths.py`).

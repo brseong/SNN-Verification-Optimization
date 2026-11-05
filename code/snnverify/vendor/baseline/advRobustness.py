@@ -33,7 +33,7 @@ print = lambda x: logging.getLogger().info(x) or stdout(x)
 print(f"neurons in layers {neurons_in_layers}, number of steps {num_steps}")
 
 print('Reading Model')
-net_dict = torch.load(f'{location}/models/model_{num_steps}_{"_".join([str(i) for i in neurons_in_layers])}.pth')
+net_dict = torch.load(f'{model_location}/model_{num_steps}_{"_".join([str(i) for i in neurons_in_layers])}.pth')
 net = Net(layers=neurons_in_layers)
 net.load_state_dict(net_dict)
 print('Model loaded')
@@ -104,7 +104,7 @@ def check_sample(sample_no:int):
 
     tx = time.time()
     S = Solver()
-    S.from_file(f'{location}/eqn/eqn_{num_steps}_{"_".join([str(i) for i in neurons_in_layers])}.txt')
+    S.from_file(f'{eqn_location}/eqn_{num_steps}_{"_".join([str(i) for i in neurons_in_layers])}.txt')
     print(f'Network Encoding read in {time.time() - tx} sec')
     S.add(Or(op))
     S.add(prop)
@@ -160,7 +160,7 @@ for dt in delta:
 
 #     tx = time.time()
 #     S = Solver()
-#     S.from_file(f'{location}/eqn/eqn_{num_steps}_{"_".join([str(i) for i in neurons_in_layers])}.txt')
+#     S.from_file(f'{eqn_location}/eqn_{num_steps}_{"_".join([str(i) for i in neurons_in_layers])}.txt')
 #     print(f'Network Encoding read in {time.time() - tx} sec')
 #     S.add(op + prop)
 #     print(f'Total model ready in {time.time() - tx}')

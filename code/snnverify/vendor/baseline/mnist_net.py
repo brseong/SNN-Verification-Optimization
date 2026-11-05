@@ -1,4 +1,4 @@
-from snnverify.paths import DATA_ROOT, LOG_ROOT, PROJECT_ROOT
+from snnverify.paths import DATA_ROOT, EQN_CACHE_ROOT, LEGACY_MODEL_ROOT, LOG_ROOT, PROJECT_ROOT
 import snnverify.vendor.snntorch as snn
 import torch
 import torch.nn as nn
@@ -8,6 +8,8 @@ import numpy as np
 batch_size = 128
 data_path = str(DATA_ROOT / "mnist")
 location = str(PROJECT_ROOT)
+model_location = str(LEGACY_MODEL_ROOT)
+eqn_location = str(EQN_CACHE_ROOT)
 neurons_in_layers = [28*28, 10, 10]
 num_steps = 5
 beta = 0.95

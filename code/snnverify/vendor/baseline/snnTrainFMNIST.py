@@ -100,12 +100,12 @@ if __name__ == '__main__':
                 print(f"Total correctly classified train set images: {correct}/{total}")
         #torch.save(net, f'/Models/model_{num_hidden}.pth')
             if best_perf < (correct/total):
-                torch.save(net.state_dict(), f'{location}/models/fm_model_{num_steps}_{"_".join([str(i) for i in neurons_in_layers])}.pth')
+                torch.save(net.state_dict(), f'{model_location}/fm_model_{num_steps}_{"_".join([str(i) for i in neurons_in_layers])}.pth')
                 print("Model Saved")
                 best_perf = correct/total
             # scheduler.step(tot_loss)
     else:
-        net_dict = torch.load(f'{location}/models/fm_model_{num_steps}_{"_".join([str(i) for i in neurons_in_layers])}.pth')
+        net_dict = torch.load(f'{model_location}/fm_model_{num_steps}_{"_".join([str(i) for i in neurons_in_layers])}.pth')
         net.load_state_dict(net_dict)
         print('Model loaded')
 
@@ -131,7 +131,7 @@ if __name__ == '__main__':
                     tt.append(time.time()-t)
 
         print(f"Total correctly classified test set images: {correct}/{total} in avg.time {sum(tt)/len(tt)}")
-    with open(f'{location}/models/model_accs.txt', 'a') as f:
+    with open(f'{model_location}/model_accs.txt', 'a') as f:
         f.write(f"FMNIST_Rate_{num_steps}_{neurons_in_layers}: {correct/total:.3f}\n")
     #=============================================
 
@@ -240,7 +240,7 @@ if __name__ == '__main__':
 
     S = Solver()
     S.add(node_eqn)
-    f = open(f'{location}/eqn/fm_eqn_{num_steps}_{"_".join([str(i) for i in neurons_in_layers])}.txt', 'w')
+    f = open(f'{eqn_location}/fm_eqn_{num_steps}_{"_".join([str(i) for i in neurons_in_layers])}.txt', 'w')
     f.write(S.sexpr())
     f.close()
     print('Equations Saved')

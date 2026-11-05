@@ -15,6 +15,7 @@ ETTFS_MODEL_ROOT = MODEL_ROOT / "ettfs"
 LEGACY_MODEL_ROOT = MODEL_ROOT / "legacy_pth"
 LOG_ROOT = PROJECT_ROOT / "results" / "log"
 BENCHMARK_ROOT = PROJECT_ROOT / "results" / "bench"
+EQN_CACHE_ROOT = PROJECT_ROOT / "results" / "cache" / "eqn"
 LIF_MANIFEST = PACKAGE_ROOT / "experiments" / "manifests" / "lif_paper.json"
 ASSET_MANIFEST = PACKAGE_ROOT / "datasets" / "assets.json"
 

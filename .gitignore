@@ -6,8 +6,7 @@ Models/
 **/*.zip
 
 # Z3 cached SMT expression dumps (>50 MB each)
-eqn/
-code/eqn/
+/results/cache/
 
 # Logs and run artifacts
 /results/log/

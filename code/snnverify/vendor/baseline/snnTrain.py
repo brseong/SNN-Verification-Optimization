@@ -14,6 +14,8 @@ from snnverify.vendor.baseline.mnist_net import (
     num_steps,
     dtype,
     location,
+    model_location,
+    eqn_location,
     Net,
     )
 from tqdm.auto import tqdm
@@ -79,10 +81,10 @@ if __name__ == '__main__':
                 loss_hist.append(loss_val.item())
 
         #torch.save(net, f'/Models/model_{num_hidden}.pth')
-        torch.save(net.state_dict(), f'{location}/models/model_{num_steps}_{"_".join([str(i) for i in neurons_in_layers])}.pth')
+        torch.save(net.state_dict(), f'{model_location}/model_{num_steps}_{"_".join([str(i) for i in neurons_in_layers])}.pth')
         print("Model Saved")
     else:
-        net_dict = torch.load(f'{location}/models/model_{num_steps}_{"_".join([str(i) for i in neurons_in_layers])}.pth')
+        net_dict = torch.load(f'{model_location}/model_{num_steps}_{"_".join([str(i) for i in neurons_in_layers])}.pth')
         net.load_state_dict(net_dict)
         print('Model loaded')
 
@@ -114,7 +116,7 @@ if __name__ == '__main__':
                 c += 1
 
         print(f"Total correctly classified test set images: {correct}/{total} in avg.time {sum(tt)/len(tt)}")
-    with open(f'{location}/models/model_accs.txt', 'a') as f:
+    with open(f'{model_location}/model_accs.txt', 'a') as f:
         f.write(f"Rate_{num_steps}_{neurons_in_layers}: {correct/total:.3f}\n")
     #=============================================
 
@@ -223,7 +225,7 @@ if __name__ == '__main__':
 
     S = Solver()
     S.add(node_eqn)
-    f = open(f'{location}/eqn/eqn_{num_steps}_{"_".join([str(i) for i in neurons_in_layers])}.txt', 'w')
+    f = open(f'{eqn_location}/eqn_{num_steps}_{"_".join([str(i) for i in neurons_in_layers])}.txt', 'w')
     f.write(S.sexpr())
     f.close()
     print('Equations Saved')

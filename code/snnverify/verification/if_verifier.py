@@ -1,5 +1,5 @@
 from copy import deepcopy
-from snnverify.paths import LOG_ROOT, PROJECT_ROOT
+from snnverify.paths import EQN_CACHE_ROOT, LOG_ROOT, PROJECT_ROOT
 from multiprocessing import Pool
 from pathlib import Path
 from random import sample as random_sample
@@ -57,12 +57,13 @@ def run_z3(cfg: CFG, *, weights_list: TWeightList, images: TImageBatch):
     weights = gen_weights(cfg, weights_list)
 
     # Load equations.
-    eqn_path = f"{PROJECT_ROOT}/eqn/eqn_{cfg.num_steps}_{'_'.join([str(i) for i in n_layer_neurons])}.txt"
+    eqn_path = f"{EQN_CACHE_ROOT}/eqn_{cfg.num_steps}_{'_'.join([str(i) for i in n_layer_neurons])}.txt"
     if not load_expr or not os.path.isfile(eqn_path):
         node_eqns = gen_node_eqns(cfg, weights, spike_times)
         S.add(node_eqns)
         if save_expr:
             try:
+                EQN_CACHE_ROOT.mkdir(parents=True, exist_ok=True)
                 with open(eqn_path, "w") as f:
                     f.write(S.sexpr())
                     info("Node equations are saved.")
