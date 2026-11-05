@@ -2,11 +2,11 @@
 """delta>=3 sweep across MNIST (n_h=200, 500) / N-MNIST / DVS Gesture.
 
 Goal: probe BC-IBP's own scaling with perturbation budget delta. Baseline
-(voltage-margin only) is expected to T.O. on most rows; the informative
+(full-search BnB) is expected to T.O. on most rows; the informative
 signal is BC-IBP wall time growth with delta.
 
-Soundness: uses SNN_BNB_LEGACY_ACTIVE_SET=1 for all configs (efficient/PSM
-filters are unsound at delta>=2 per prior experience).
+Soundness: every input pixel is searched; the former voltage-margin
+active-set filters were unsound at delta>=2 and have been removed.
 """
 from __future__ import annotations
 
@@ -29,11 +29,11 @@ PER_SAMPLE_TIMEOUT_S = 300
 SUBPROC_BUFFER_S = 30
 
 METHODS = [
-    ("bnb_legacy", ["--np"],
-        {"SNN_BNB_EFFICIENT": "0", "SNN_BNB_LEGACY_ACTIVE_SET": "1", "SNN_BNB_PSM": "0"},
-        "BnB (voltage-margin filter)"),
-    ("bnb_legacy_ibp_coupled", ["--np"],
-        {"SNN_BNB_EFFICIENT": "0", "SNN_BNB_LEGACY_ACTIVE_SET": "1", "SNN_BNB_PSM": "0",
+    ("bnb", ["--np"],
+        {"SNN_BNB_PSM": "0"},
+        "BnB (full search)"),
+    ("bnb_bcibp", ["--np"],
+        {"SNN_BNB_PSM": "0",
          "SNN_BNB_IBP": "1", "SNN_BNB_IBP_COUPLED": "1", "SNN_BNB_IBP_EVERY": "100"},
         "BnB + BC-IBP coupled"),
 ]

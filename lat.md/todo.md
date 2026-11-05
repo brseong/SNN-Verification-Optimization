@@ -31,12 +31,13 @@ The robustness condition, decoder tie rule, and soundness statements must use on
 
 No global soundness claim should depend on a filter that has only empirical support or a known multi-pixel counterexample.
 
-- [ ] Remove the efficient single-pixel voltage-margin filter from sound
+- [x] Remove the efficient single-pixel voltage-margin filter from sound
   pruning paths for \(\Delta\ge2\), or replace it with a proved shared-budget
-  condition.
-- [ ] Treat the legacy temporal cutoff as an optional heuristic unless a
+  condition. Removed from the IF verifier (2026-11-05); every pixel is searched.
+- [x] Treat the legacy temporal cutoff as an optional heuristic unless a
   general proof is supplied; the 60-sample FashionMNIST agreement is not a
-  theorem.
+  theorem. Removed together with the efficient filter; drivers renamed
+  `bnb_legacy*` methods to `bnb`, `bnb_ibp`, `bnb_bcibp`.
 - [ ] Revise the abstract, contributions, method, algorithm caption,
   conclusion, and limitations wherever they claim every filter component is
   sound and complete.

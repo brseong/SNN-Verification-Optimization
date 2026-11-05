@@ -39,12 +39,10 @@ METHODS = [
     ("exhaustive", None, {}, "Exhaustive DFS (oracle)"),
     ("z3", ["--z3"], {}, "Z3 SMT"),
     ("milp", ["--milp"], {}, "MILP (CBC)"),
-    ("bnb_efficient", ["--np"], {"SNN_BNB_EFFICIENT": "1", "SNN_BNB_LEGACY_ACTIVE_SET": "0", "SNN_BNB_PSM": "0"}, "BnB (efficient)"),
-    ("bnb_legacy", ["--np"], {"SNN_BNB_EFFICIENT": "0", "SNN_BNB_LEGACY_ACTIVE_SET": "1", "SNN_BNB_PSM": "0"}, "BnB (legacy margin)"),
-    ("bnb_legacy_ibp", ["--np"], {"SNN_BNB_EFFICIENT": "0", "SNN_BNB_LEGACY_ACTIVE_SET": "1", "SNN_BNB_PSM": "0", "SNN_BNB_IBP": "1", "SNN_BNB_IBP_EVERY": "100"}, "BnB (legacy+IBP uncoupled)"),
-    ("bnb_legacy_ibp_coupled", ["--np"], {"SNN_BNB_EFFICIENT": "0", "SNN_BNB_LEGACY_ACTIVE_SET": "1", "SNN_BNB_PSM": "0", "SNN_BNB_IBP": "1", "SNN_BNB_IBP_COUPLED": "1", "SNN_BNB_IBP_EVERY": "100"}, "BnB (legacy+IBP coupled)"),
-    ("bnb_nofilter", ["--np"], {"SNN_BNB_EFFICIENT": "0", "SNN_BNB_LEGACY_ACTIVE_SET": "0", "SNN_BNB_PSM": "0"}, "BnB (no filter)"),
-    ("bnb_psm", ["--np", "--psm"], {"SNN_BNB_EFFICIENT": "1", "SNN_BNB_LEGACY_ACTIVE_SET": "0", "SNN_BNB_PSM": "1"}, "BnB (efficient+PSM)"),
+    ("bnb", ["--np"], {"SNN_BNB_PSM": "0"}, "BnB (full search)"),
+    ("bnb_ibp", ["--np"], {"SNN_BNB_PSM": "0", "SNN_BNB_IBP": "1", "SNN_BNB_IBP_EVERY": "100"}, "BnB + IBP uncoupled"),
+    ("bnb_bcibp", ["--np"], {"SNN_BNB_PSM": "0", "SNN_BNB_IBP": "1", "SNN_BNB_IBP_COUPLED": "1", "SNN_BNB_IBP_EVERY": "100"}, "BnB + BC-IBP coupled"),
+    ("bnb_psm", ["--np", "--psm"], {"SNN_BNB_PSM": "1"}, "BnB + PSM"),
 ]
 
 

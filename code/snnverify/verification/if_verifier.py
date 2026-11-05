@@ -598,7 +598,6 @@ def run_test(cfg: CFG):
                 w2 = weights_list[1]  # (n_output, n_hidden, 1)
                 w2_flat = w2[:, :, 0]  # (n_output, n_hidden)
                 found_adversarial = [False]
-                synaptic_delay = len(cfg.n_layer_neurons) - 1
 
                 # ============================================================
                 # Baseline forward: 초기 voltage 상태 계산
@@ -609,10 +608,12 @@ def run_test(cfg: CFG):
                 base_times = base_spks[-1]
 
                 # ============================================================
-                # Active set filter (legacy/efficient/sound 모드)
+                # Bound / pruning options. Every input pixel is searched: the
+                # former voltage-margin active-set filters (legacy temporal
+                # cutoff, efficient single-pixel test) were unsound under a
+                # joint L1 budget and have been removed. See
+                # experiments/audits/if_filter.py for the counterexample.
                 # ============================================================
-                _legacy_active = os.environ.get("SNN_BNB_LEGACY_ACTIVE_SET", "0") == "1"
-                _efficient = os.environ.get("SNN_BNB_EFFICIENT", "1") == "1"
                 _use_ibp = os.environ.get("SNN_BNB_IBP", "0") == "1"
                 _ibp_min_depth = int(os.environ.get("SNN_BNB_IBP_MIN_DEPTH", "0"))
                 _ibp_every = int(os.environ.get("SNN_BNB_IBP_EVERY", "100"))  # call IBP every K branching levels (empirical sweet spot)
@@ -630,44 +631,8 @@ def run_test(cfg: CFG):
                 else:
                     _ibp_fn = ibp_prove_robust
 
-                target_time_base = base_times[orig_pred]
-                min_non_target_base = np.min([base_times[i] for i in range(num_classes) if i != orig_pred])
-                t_ref = min(target_time_base, min_non_target_base)
-
-                if _legacy_active:
-                    active_priority_base = []
-                    for px, py in priority:
-                        orig_val = img[px, py]
-                        if orig_val - delta + synaptic_delay <= t_ref + delta:
-                            active_priority_base.append((px, py))
-                elif _efficient:
-                    pixel_sensitivity = []
-                    for px, py in priority:
-                        orig_val = int(img[px, py])
-                        max_change = 0.0
-                        for dv in [-delta, delta]:
-                            nv = max(0, min(num_steps - 1, orig_val + dv))
-                            if nv == orig_val:
-                                continue
-                            test_img = img.copy()
-                            test_img[px, py] = nv
-                            test_spks: list = []
-                            forward(cfg, weights_list, test_img, test_spks)
-                            test_last = test_spks[-1]
-                            change = np.max(np.abs(test_last - base_times))
-                            if change > max_change:
-                                max_change = change
-                        if max_change > 0:
-                            pixel_sensitivity.append(((px, py), max_change))
-                    pixel_sensitivity.sort(key=lambda x: x[1], reverse=True)
-                    active_priority_base = [p for p, _ in pixel_sensitivity]
-                else:
-                    active_priority_base = [tuple(p) for p in priority]
-
-                info(
-                    f"Filtered pixels: {len(priority)} -> {len(active_priority_base)} "
-                    f"(Reduced by {len(priority)-len(active_priority_base)})"
-                )
+                active_priority_base = [tuple(p) for p in priority]
+                info(f"Search pixels: {len(active_priority_base)} (no active-set filter)")
 
                 # ============================================================
                 # PSM (Prefix-Set Matching) 설정

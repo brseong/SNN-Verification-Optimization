@@ -38,7 +38,9 @@ The established IF result is that coupling the shared perturbation budget makes 
 
 At $\Delta=1$, the voltage-margin filter dominates and the mean time stays near
 milliseconds as width increases. At $\Delta\ge2$, the filter alone becomes
-ineffective and motivates the coupled bound.
+ineffective and motivates the coupled bound. These are historical timings: the
+active-set filters were removed from the verifier as unsound under a joint
+budget, so the filter rows must be remeasured with full search.
 
 | IF method, MNIST $Q=5$ | h100, $\Delta=1$ | h200, $\Delta=1$ | h300, $\Delta=1$ | h500, $\Delta=1$ | h200, $\Delta=2$ |
 |---|---:|---:|---:|---:|---:|

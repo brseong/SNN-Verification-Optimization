@@ -37,8 +37,8 @@ class EventBenchmark(StrEnum):
 
 
 class IFMethod(StrEnum):
-    MARGIN = "bnb_legacy"
-    MARGIN_BCIBP = "bnb_legacy_ibp_coupled"
+    FULL = "bnb"
+    BCIBP = "bnb_bcibp"
 
 
 class IFVerdict(StrEnum):
@@ -90,8 +90,8 @@ NUM_SAMPLES = 10
 TIMEOUT = 300
 SUBPROCESS_BUFFER = 30
 LABELS = {
-    IFMethod.MARGIN: "BnB (voltage-margin filter)",
-    IFMethod.MARGIN_BCIBP: "BnB + BC-IBP coupled",
+    IFMethod.FULL: "BnB (full search)",
+    IFMethod.BCIBP: "BnB + BC-IBP coupled",
 }
 
 
@@ -138,10 +138,9 @@ def select_samples(spec: EventSpec) -> list[int]:
 
 def method_environment(method: IFMethod) -> dict[str, str]:
     env = {
-        "SNN_BNB_EFFICIENT": "0", "SNN_BNB_LEGACY_ACTIVE_SET": "1",
         "SNN_BNB_PSM": "0",
     }
-    if method is IFMethod.MARGIN_BCIBP:
+    if method is IFMethod.BCIBP:
         env.update({"SNN_BNB_IBP": "1", "SNN_BNB_IBP_COUPLED": "1", "SNN_BNB_IBP_EVERY": "100"})
     return env
 

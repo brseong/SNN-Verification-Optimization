@@ -91,8 +91,9 @@ def _extract_nmnist_bench(path: Path) -> list[dict]:
     for r in raw:
         by_pair[(r["delta"], r["sample_no"])][r["method"]] = r
     for (delta, sno), meth_map in by_pair.items():
-        bc = meth_map.get("bnb_legacy_ibp_coupled")
-        lg = meth_map.get("bnb_legacy")
+        # New full-search names first; historical filtered runs as fallback.
+        bc = meth_map.get("bnb_bcibp") or meth_map.get("bnb_legacy_ibp_coupled")
+        lg = meth_map.get("bnb") or meth_map.get("bnb_legacy")
         if not bc:
             continue
         bcibp_t = bc.get("solver_time")
@@ -119,8 +120,9 @@ def _extract_dvs_bench(path: Path) -> list[dict]:
     for r in raw:
         by_pair[(r["delta"], r["sample_no"])][r["method"]] = r
     for (delta, sno), meth_map in by_pair.items():
-        bc = meth_map.get("bnb_legacy_ibp_coupled")
-        lg = meth_map.get("bnb_legacy")
+        # New full-search names first; historical filtered runs as fallback.
+        bc = meth_map.get("bnb_bcibp") or meth_map.get("bnb_legacy_ibp_coupled")
+        lg = meth_map.get("bnb") or meth_map.get("bnb_legacy")
         if not bc:
             continue
         bcibp_t = bc.get("solver_time")
@@ -238,7 +240,7 @@ def main() -> None:
     lines.append("# Temporal sparsity ↔ BC-IBP speedup")
     lines.append("")
     lines.append("Per-dataset Pearson & Spearman correlations between sample-level "
-                 "sparsity metrics and BC-IBP speedup (over voltage-margin filter baseline).")
+                 "sparsity metrics and BC-IBP speedup (over the BnB baseline).")
     lines.append("")
     lines.append("| Dataset | Config | n | C (conc) | H (entropy) | active | speedup mean | r(C) | r(H) |")
     lines.append("|---|---|---:|---:|---:|---:|---:|---:|---:|")
@@ -388,7 +390,7 @@ def main() -> None:
                                              color=color_map.get(ds, "#444"), alpha=0.5))
     ax2.set_yscale("log")
     ax2.set_xlabel("Concentration  C")
-    ax2.set_ylabel("Speedup vs voltage-margin filter (log)")
+    ax2.set_ylabel("Speedup vs BnB baseline (log)")
     ax2.set_title("Speedup vs temporal concentration")
     ax2.grid(True, which="both", linestyle=":", alpha=0.4)
     ax2.legend(fontsize=7, loc="best")

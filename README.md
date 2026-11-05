@@ -114,7 +114,8 @@ python -m pytest -q -m integration code/tests/test_bnb_ibp.py
 정적 타입 검사는 새 CLI, 경로 계약과 통합 event 러너를 대상으로 합니다.
 
 LIF의 soundness와 수치 enclosure는 아직 검토 중이며 결과는 provisional입니다.
-기존 IF voltage filter의 제한과 논문 결과 해석은
+IF voltage-margin active-set filter는 joint budget에서 unsound하여 verifier에서
+제거했습니다(현재는 모든 픽셀을 탐색). 과거 filter 기반 논문 수치의 해석은
 [IF 결과](lat.md/results-if.md)에 기록되어 있습니다.
 ETTFS의 구현 차이와 새 실행 계약은 [ETTFS](lat.md/ettfs.md)를 참조하세요.
 [모델](lat.md/model.md), [검증](lat.md/verification.md),

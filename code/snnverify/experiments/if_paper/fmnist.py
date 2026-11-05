@@ -16,10 +16,8 @@ LOG_DIR = str(LOG_ROOT)
 CONFIGS = [
     {
         "label": "fmnist_base_512",
-        "desc": "T=256, n_h=512, delta=2, baseline (voltage margin only)",
+        "desc": "T=256, n_h=512, delta=2, baseline (full-search BnB)",
         "env": {
-            "SNN_BNB_EFFICIENT": "0",
-            "SNN_BNB_LEGACY_ACTIVE_SET": "1",
             "SNN_BNB_IBP": "0",
         },
         "prefix": "fmnist_base_512",
@@ -29,8 +27,6 @@ CONFIGS = [
         "label": "fmnist_ibp_512",
         "desc": "T=256, n_h=512, delta=2, BC-IBP coupled",
         "env": {
-            "SNN_BNB_EFFICIENT": "0",
-            "SNN_BNB_LEGACY_ACTIVE_SET": "1",
             "SNN_BNB_IBP": "1",
             "SNN_BNB_IBP_COUPLED": "1",
             "SNN_BNB_IBP_EVERY": "100",
@@ -40,10 +36,8 @@ CONFIGS = [
     },
     {
         "label": "fmnist_base_1024",
-        "desc": "T=256, n_h=1024, delta=2, baseline (voltage margin only)",
+        "desc": "T=256, n_h=1024, delta=2, baseline (full-search BnB)",
         "env": {
-            "SNN_BNB_EFFICIENT": "0",
-            "SNN_BNB_LEGACY_ACTIVE_SET": "1",
             "SNN_BNB_IBP": "0",
         },
         "prefix": "fmnist_base_1024",
@@ -53,8 +47,6 @@ CONFIGS = [
         "label": "fmnist_ibp_1024",
         "desc": "T=256, n_h=1024, delta=2, BC-IBP coupled",
         "env": {
-            "SNN_BNB_EFFICIENT": "0",
-            "SNN_BNB_LEGACY_ACTIVE_SET": "1",
             "SNN_BNB_IBP": "1",
             "SNN_BNB_IBP_COUPLED": "1",
             "SNN_BNB_IBP_EVERY": "100",

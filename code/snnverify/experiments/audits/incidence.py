@@ -108,8 +108,6 @@ def run_one(example: dict, delta: int, args: argparse.Namespace, run_id: str) ->
     env = os.environ.copy()
     env.update(
         {
-            "SNN_BNB_LEGACY_ACTIVE_SET": "1",
-            "SNN_BNB_EFFICIENT": "0",
             "SNN_BNB_PSM": "0",
             "SNN_BNB_IBP": "1",
             "SNN_BNB_IBP_COUPLED": "1",

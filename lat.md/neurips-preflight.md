@@ -93,7 +93,7 @@ future revised manuscript can make the corresponding claims.
 
 | Issue | Evidence and required decision |
 |---|---|
-| Filter soundness | `reports/filter_soundness_rerun_results.md` gives multi-pixel counterexamples. The IF code still defaults `SNN_BNB_EFFICIENT` to `1`; benchmark drivers set it to `0` but use the unproved legacy cutoff. A filter-free benchmark is needed for a general guarantee. |
+| Filter soundness | `reports/filter_soundness_rerun_results.md` gives multi-pixel counterexamples. Both active-set filters (efficient and legacy cutoff) and their `SNN_BNB_EFFICIENT` / `SNN_BNB_LEGACY_ACTIVE_SET` flags are removed from the IF verifier; it now always searches every pixel. Paper timings measured with the legacy cutoff are historical and must be rerun filter-free before a revised submission. |
 | Complexity claim | The manuscript calls the robustness problem NP-complete, while its proof defines a *non-robustness* decision problem and gives NP membership. The reduction also inconsistently places the aggregator spike at $t=2$ and $t=1$ when explaining how the attack output ties at $t=2$; threshold-crossing timing must be rederived. Check the language, construction, and appropriate complexity class before changing the theorem. |
 | Shift-vector type | In the CLEB proof, $\varepsilon(\mathbf{s}_0,\Delta)$ is first defined as a set of perturbed inputs but later contains $\delta$ shift vectors. Choose one typed domain and propagate it through the theorem and proof. |
 | Linear-envelope claim | The blanket $\alpha$-CROWN conclusion and erroneous figure gap have been narrowed in the active prose. Recheck the exact displayed affine bounds against the implementation and verify any wider comparative claim empirically before a future submission. |

@@ -8,7 +8,7 @@ from pathlib import Path
 WORKDIR = PROJECT_ROOT
 LOG_DIR = LOG_ROOT
 
-BASE_ENV = {**os.environ, "SNN_BNB_LEGACY_ACTIVE_SET": "1", "SNN_BNB_EFFICIENT": "0", "SNN_BNB_PSM": "0"}
+BASE_ENV = {**os.environ, "SNN_BNB_PSM": "0"}
 CONFIGS = [
     ("cifar_base_d1", {"SNN_BNB_IBP": "0"}, 1, "baseline δ=1"),
     ("cifar_ibp_d1",  {"SNN_BNB_IBP": "1", "SNN_BNB_IBP_COUPLED": "1", "SNN_BNB_IBP_EVERY": "100"}, 1, "BC-IBP δ=1"),
