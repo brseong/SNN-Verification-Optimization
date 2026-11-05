@@ -4,7 +4,8 @@ This preflight covers the post-submission working revision, its first-party
 documentation, and the continuous-time LIF extension. It records reviewed
 wording and unresolved meaning; it is not a new notation authority.
 
-The earlier local PDF is preserved in `submissions/neurips-2026/`. The current
+The earlier local PDF was removed from the tree in commit 9177748 and remains
+in Git history under `submissions/neurips-2026/`. The current
 TeX is not the submitted source.
 
 ## Authority and scope

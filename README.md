@@ -1,8 +1,7 @@
 # TTFS SNN Verification
 
 ETTFS 및 continuous-time LIF TTFS 네트워크의 학습, BC-IBP/CLEB bound,
-BnB 정형검증과 논문 실험을 제공합니다. 제출 원고의 사본은
-[submissions/neurips-2026](submissions/neurips-2026/README.md)에 있습니다.
+BnB 정형검증과 논문 실험을 제공합니다.
 
 ## 구조
 
