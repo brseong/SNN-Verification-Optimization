@@ -1,0 +1,71 @@
+Running HiGHS 1.12.0 (git hash: 4f96ee8): Copyright (c) 2025 HiGHS under MIT licence terms
+LP has 2 rows; 2 cols; 4 nonzeros
+Coefficient ranges:
+  Matrix  [1e+00, 2e+00]
+  Cost    [1e+00, 1e+00]
+  Bound   [0e+00, 0e+00]
+  RHS     [3e+00, 3e+00]
+Presolving model
+2 rows, 2 cols, 4 nonzeros  0s
+2 rows, 2 cols, 4 nonzeros  0s
+Presolve reductions: rows 2(-0); columns 2(-0); nonzeros 4(-0) - Not reduced
+Problem not reduced by presolve: solving the LP
+IPX model has 2 rows, 2 columns and 4 nonzeros
+Input
+    Number of variables:                                2
+    Number of free variables:                           0
+    Number of constraints:                              2
+    Number of equality constraints:                     0
+    Number of matrix entries:                           4
+    Matrix range:                                       [1e+00, 2e+00]
+    RHS range:                                          [3e+00, 3e+00]
+    Objective range:                                    [1e+00, 1e+00]
+    Bounds range:                                       [0e+00, 0e+00]
+Preprocessing
+    Dualized model:                                     no
+    Number of dense columns:                            0
+    Range of scaling factors:                           [1.00e+00, 1.00e+00]
+    Scaled cost norm:                                   1
+    Scaled bounds norm:                                 3
+IPX version 1.0
+Interior point solve
+ Iter       primal obj         dual obj       pinf       dinf       gap     time
+   0   -1.80000000e+00  -1.80000000e+00   4.32e-01   8.71e-01  0.00e+00       0s
+   1   -1.38104749e+00  -3.88670199e+00   4.33e-07   8.71e-07  6.90e-01       0s
+   2   -1.82142625e+00  -2.00980373e+00   4.33e-13   7.66e-08  6.46e-02       0s
+   3   -1.99999562e+00  -2.00008764e+00   2.22e-16   7.66e-14  3.07e-05       0s
+   4*  -2.00000000e+00  -2.00000000e+00   9.65e-17   1.11e-16  3.07e-11       0s
+ Constructing starting basis...
+Running crossover as requested
+    Primal residual before push phase:                  6.58e-12
+    Dual residual before push phase:                    4.38e-11
+    Number of dual pushes required:                     0
+    Number of primal pushes required:                   0
+Summary
+    Runtime:                                            0.00s
+    Status interior point solve:                        optimal
+    Status crossover:                                   optimal
+    objective value:                                    -2.00000000e+00
+    interior solution primal residual (abs/rel):        0.00e+00 / 0.00e+00
+    interior solution dual residual (abs/rel):          2.22e-16 / 1.11e-16
+    interior solution objective gap (abs/rel):          9.20e-11 / 3.07e-11
+    basic solution primal infeasibility:                0.00e+00
+    basic solution dual infeasibility:                  0.00e+00
+Ipx: IPM       optimal
+Ipx: Crossover optimal
+
+Model status        : Optimal
+IPM       iterations: 4
+Objective value     : -2.0000000000e+00
+P-D objective error :  0.0000000000e+00
+HiGHS run time      :          0.00
+{'options': {'disp': True}, 'success': True, 'status': 0, 'message': 'Optimization terminated successfully. (HiGHS Status 7: Optimal)'}
+Running HiGHS 1.12.0 (git hash: 4f96ee8): Copyright (c) 2025 HiGHS under MIT licence terms
+LP has 2 rows; 2 cols; 4 nonzeros
+Coefficient ranges:
+  Matrix  [1e+00, 2e+00]
+  Cost    [1e+00, 1e+00]
+  Bound   [0e+00, 0e+00]
+  RHS     [3e+00, 3e+00]
+ERROR:   Option 'threads' is set to 1 but global scheduler has already been initialized to use 64 threads. The previous scheduler instance can be destroyed by calling Highs::resetGlobalScheduler().
+{'options': {'disp': True, 'threads': 1}, 'success': False, 'status': 4, 'message': '(HiGHS Status 0: Not Set)'}

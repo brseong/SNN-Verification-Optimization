@@ -1,0 +1,34 @@
+ M archive/s4nn/recipes/S4NN_cifar10_dvs.py
+ M archive/s4nn/recipes/S4NN_dvs_gesture.py
+ M archive/s4nn/recipes/S4NN_nmnist.py
+ M code/README.md
+ M code/snnverify/experiments/if_paper/__main__.py
+ M code/snnverify/experiments/lif.py
+ M code/snnverify/verification/if_bounds.py
+ M code/snnverify/verification/lif_bnb.py
+ M code/snnverify/verification/lif_bounds.py
+ M code/tests/test_lif_bnb.py
+ M code/tests/test_lif_bnb_ibp.py
+ M code/tests/test_lif_protocol.py
+ M lat.md/lat.md
+ M lat.md/results-if.md
+ M lat.md/results.md
+ M lat.md/verification.md
+ M pyproject.toml
+?? code/snnverify/experiments/audits/if_affine.py
+?? code/snnverify/experiments/audits/if_affine_mnist.py
+?? code/snnverify/experiments/audits/if_affine_profile.py
+?? code/snnverify/experiments/if_paper/filter_free.py
+?? code/snnverify/experiments/lif_bound_stats.py
+?? code/snnverify/experiments/lif_resolution.py
+?? code/snnverify/verification/if_affine.py
+?? code/snnverify/verification/if_bnb.py
+?? code/tests/fixtures/
+?? code/tests/test_if_affine.py
+?? code/tests/test_if_direct_lp.py
+?? code/tests/test_if_linf.py
+?? code/tests/test_lif_resolution.py
+?? lat.md/crown-fork-handoff.md
+?? lat.md/crown-incremental-plan.md
+?? lat.md/crown-smt-plan.md
+?? results/

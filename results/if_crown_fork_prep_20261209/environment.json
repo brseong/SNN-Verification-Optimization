@@ -1,0 +1,60 @@
+{
+  "captured_utc": "2026-12-09T03:24:55.455791+00:00",
+  "host": "Linux-5.4.0-125-generic-x86_64-with-glibc2.35",
+  "environments": [
+    {
+      "python": "/opt/conda/bin/python",
+      "python_version": "3.11.13 | packaged by conda-forge | (main, Jun  4 2025, 14:48:23) [GCC 13.3.0]",
+      "packages": {
+        "numpy": "1.26.4",
+        "scipy": "1.17.1",
+        "z3-solver": "4.8.16.0",
+        "gurobipy": "14.0.0",
+        "pytest": "9.1.1",
+        "torch": "2.8.0+cu129",
+        "tqdm": "4.67.1"
+      },
+      "gurobi_checks": [
+        {
+          "test": "LP_2101_variables",
+          "status": 2,
+          "optimal": true,
+          "objective": 3.0
+        },
+        {
+          "test": "MILP",
+          "status": 2,
+          "optimal": true,
+          "objective": 3.0
+        }
+      ]
+    },
+    {
+      "python": "/opt/conda/envs/snn-verification/bin/python",
+      "python_version": "3.12.13 | packaged by conda-forge | (main, Mar  5 2026, 16:50:00) [GCC 14.3.0]",
+      "packages": {
+        "numpy": "2.2.6",
+        "scipy": "1.18.0",
+        "z3-solver": "4.8.16.0",
+        "gurobipy": "14.0.0",
+        "pytest": null,
+        "torch": "2.5.1+cu121",
+        "tqdm": "4.69.1"
+      },
+      "gurobi_checks": [
+        {
+          "test": "LP_2101_variables",
+          "status": 2,
+          "optimal": true,
+          "objective": 3.0
+        },
+        {
+          "test": "MILP",
+          "status": 2,
+          "optimal": true,
+          "objective": 3.0
+        }
+      ]
+    }
+  ]
+}

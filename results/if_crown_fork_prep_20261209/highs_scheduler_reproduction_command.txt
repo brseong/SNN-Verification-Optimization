@@ -1,0 +1,8 @@
+
+import warnings
+from scipy.optimize import linprog
+for options in ({'disp':True},{'disp':True,'threads':1}):
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        result=linprog([-1.,-1.],A_ub=[[2.,1.],[1.,2.]],b_ub=[3.,3.],method='highs-ipm',options=options)
+    print({'options':options,'success':result.success,'status':result.status,'message':result.message},flush=True)

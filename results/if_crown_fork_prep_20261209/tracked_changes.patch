@@ -1,0 +1,1856 @@
+diff --git a/code/README.md b/code/README.md
+index 77d29f9..b875bad 100644
+--- a/code/README.md
++++ b/code/README.md
+@@ -59,6 +59,29 @@ S4NN 학습 recipe는 `archive/s4nn/recipes`에 보존했습니다.
+ 통합했습니다. 과거 표와 대응하도록 seed·표본 선택·method 설정·JSON 필드는
+ 유지합니다. LIF는 `experiments/manifests/lif_paper.json`을 사용합니다.
+ 
++저장된 LIF 실험을 같은 체크포인트·샘플로 고해상도에서 재실행하고,
++층별 발화 시간 구간과 시간대별 전압 구간을 기록하려면 다음을 사용합니다.
++
++```bash
++python -m snnverify.experiments.lif_resolution --workers 16 --exact-batch-size 32
++```
++
++기본 시간 구간 폭은 `0.005`이며, MNIST width suite의 10개 샘플을
++`0.05`, `0.02`, `0.01`, `0.005`에서 비교합니다. 진단은 교란 예산
++0·1·2, coupled/uncoupled 경계를 비교하고, 예산 1에서는 기존
++LIF-CLEB 전수검사와 대조합니다. 원래 실험의 300초 timeout 및 연속
++2회 timeout 후 skip 규칙을 유지하며, 러너가 타이머도 설정합니다.
++동시 실행 시간은 보조 측정으로만 해석합니다.
++전수 평가 batch는 기본 32이며, 이 설정은 입력·교란 집합을 바꾸지 않습니다.
++이전 batch 256 실험과 실행 시간을 직접 비교해 speedup을 주장하지 않습니다.
++
++기본 결과 경로는 `results/lif_resolution_20261126/`입니다.
++`summary.json`, `certificates.csv`, `layers.csv`, `time.csv` 및 PNG/PDF
++그림을 생성하고, `diagnostics/`에는 마지막 시간 셀의 전압 경계와
++발화 시간 경계를 NPZ로 저장합니다. 같은 명령으로 미완료 작업을
++이어갈 수 있습니다. 실행이 끝난 뒤 `--report-only`로 집계를 갱신할 수
++있습니다. 입력 bin 수와 교란 시간 간격은 해상도 변경과 무관하게 유지됩니다.
++
+ S4NN은 Kheradpisheh & Masquelier의 release에서, SMT baseline은
+ Banerjee et al.의 release에서 가져온 코드입니다. S4NN의 라이선스는
+ [archive/s4nn/recipes/LICENSE](../archive/s4nn/recipes/LICENSE)에 유지합니다.
+diff --git a/code/snnverify/experiments/if_paper/__main__.py b/code/snnverify/experiments/if_paper/__main__.py
+index abb8680..1b38dd9 100644
+--- a/code/snnverify/experiments/if_paper/__main__.py
++++ b/code/snnverify/experiments/if_paper/__main__.py
+@@ -15,6 +15,7 @@ class IFSuite(StrEnum):
+     CLEB_SCALING = "cleb-scaling"
+     SPARSITY = "sparsity"
+     INPUT_STATISTICS = "input-statistics"
++    FILTER_FREE = "filter-free"
+ 
+ 
+ def main() -> None:
+@@ -41,6 +42,8 @@ def main() -> None:
+                 from snnverify.experiments.if_paper.sparsity import main as run
+             case IFSuite.INPUT_STATISTICS:
+                 from snnverify.experiments.if_paper.input_statistics import main as run
++            case IFSuite.FILTER_FREE:
++                from snnverify.experiments.if_paper.filter_free import main as run
+             case _:
+                 raise ValueError(args.suite)
+         if args.suite in {IFSuite.WIDTH, IFSuite.BUDGET, IFSuite.FMNIST, IFSuite.CIFAR}:
+diff --git a/code/snnverify/experiments/lif.py b/code/snnverify/experiments/lif.py
+index 6343940..0e6208c 100644
+--- a/code/snnverify/experiments/lif.py
++++ b/code/snnverify/experiments/lif.py
+@@ -15,6 +15,7 @@ import shutil
+ import signal
+ import sys
+ import time
++from types import FrameType
+ from typing import Any, Iterable
+ 
+ # The CPU table is defined as one NumPy process with one BLAS thread.
+@@ -28,6 +29,7 @@ import torch
+ from snnverify.verification.lif_bnb import (
+     LIFThreatSpec,
+     LIFVerifyConfig,
++    LIFVerificationTimeout,
+     load_lif_model_spec,
+     verify_lif_ttfs,
+ )
+@@ -60,8 +62,8 @@ class ExperimentArgs(argparse.Namespace):
+     force: bool
+ 
+ 
+-class RootProofTimeout(Exception):
+-    pass
++def _raise_experiment_timeout(signum: int, frame: FrameType | None) -> None:
++    raise LIFVerificationTimeout()
+ 
+ 
+ def parse_args() -> ExperimentArgs:
+@@ -392,9 +394,7 @@ def run_job(job: dict[str, Any], args: ExperimentArgs) -> dict[str, Any]:
+             layer_results_return=layers,
+         ))
+         previous_handler = signal.getsignal(signal.SIGALRM)
+-        signal.signal(signal.SIGALRM, lambda _signum, _frame: (
+-            _ for _ in ()
+-        ).throw(RootProofTimeout()))
++        signal.signal(signal.SIGALRM, _raise_experiment_timeout)
+         signal.setitimer(signal.ITIMER_REAL, float(job["timeout_s"]))
+         try:
+             certificate = lif_bcibp_bound_node(
+@@ -411,7 +411,7 @@ def run_job(job: dict[str, Any], args: ExperimentArgs) -> dict[str, Any]:
+                 "baseline_prediction": prediction, "root_proof": certificate.robust,
+                 "elapsed_s": time.perf_counter() - started, "reason": certificate.reason,
+             }
+-        except RootProofTimeout:
++        except LIFVerificationTimeout:
+             result = {"verdict": LIFVerdict.TIMEOUT, "baseline_prediction": prediction,
+                       "root_proof": False,
+                       "elapsed_s": time.perf_counter() - started,
+@@ -440,6 +440,10 @@ def run_job(job: dict[str, Any], args: ExperimentArgs) -> dict[str, Any]:
+     row = {key: value for key, value in job.items() if key != "input_times"}
+     row["backend"] = args.backend
+     row["device"] = args.device if args.backend is LIFBackend.TORCH else "cpu"
++    row["time_step"] = args.time_step
++    row["min_time_step"] = args.min_time_step
++    row["numerical_tolerance"] = args.numerical_tolerance
++    row["exact_batch_size"] = args.exact_batch_size
+     row["result"] = result
+     return row
+ 
+@@ -613,14 +617,29 @@ def execute(jobs: list[dict[str, Any]], rows: list[dict[str, Any]], path: Path,
+             row["result"] = {"verdict": LIFVerdict.SKIP, "elapsed_s": 0.0,
+                              "reason": "two consecutive per-sample timeouts"}
+         else:
++            job_started = time.perf_counter()
++            previous_handler = signal.getsignal(signal.SIGALRM)
++            signal.signal(signal.SIGALRM, _raise_experiment_timeout)
++            signal.setitimer(signal.ITIMER_REAL, float(job["timeout_s"]))
+             try:
+                 row = run_job(job, args)
++            except LIFVerificationTimeout:
++                row = {key: value for key, value in job.items() if key != "input_times"}
++                row["backend"] = args.backend
++                row["result"] = {
++                    "verdict": LIFVerdict.TIMEOUT,
++                    "elapsed_s": time.perf_counter() - job_started,
++                    "reason": "per-sample experiment timeout",
++                }
+             except Exception as error:
+                 row = {key: value for key, value in job.items() if key != "input_times"}
+                 row["backend"] = args.backend
+                 row["result"] = {"verdict": LIFVerdict.ERROR, "elapsed_s": 0.0,
+                                  "reason": "runner exception",
+                                  "error": f"{type(error).__name__}: {error}"}
++            finally:
++                signal.setitimer(signal.ITIMER_REAL, 0.0)
++                signal.signal(signal.SIGALRM, previous_handler)
+             if row["result"]["verdict"] is LIFVerdict.TIMEOUT:
+                 timeout_streak[group] += 1
+             else:
+diff --git a/code/snnverify/verification/if_bounds.py b/code/snnverify/verification/if_bounds.py
+index 420831d..22a9bc7 100644
+--- a/code/snnverify/verification/if_bounds.py
++++ b/code/snnverify/verification/if_bounds.py
+@@ -15,9 +15,45 @@ Semantics match forward pass in utils/mnist_net.py:
+   - Output has implicit synaptic delay 2 (earliest fire at t=2)
+ """
+ from __future__ import annotations
++from fractions import Fraction
++from math import fsum, inf, nextafter
++from typing import Sequence
+ import numpy as np
+ 
+ 
++def if_voltage_roundoff_bounds(weights: Sequence[np.ndarray], steps: int) -> tuple[np.ndarray, ...]:
++    """Conservative absolute slack for bound arithmetic plus float64 forward.
++
++    Dot products, temporal sums, and the budget-DP path together use fewer
++    than eight times (fan-in + horizon + 1) additions per contribution path.
++    The gamma bound is evaluated upward; a subnormal allowance is included.
++    Compute once per fixed network and reuse at all search nodes.
++    """
++    margins = []
++    for matrix in weights:
++        dense = np.asarray(matrix, dtype=np.float64).reshape(matrix.shape[0], -1)
++        count = 8 * (dense.shape[1] + steps + 1)
++        if count >= 2**53 or not np.isfinite(dense).all():
++            raise ValueError("invalid weight matrix for the roundoff bound")
++        factor = nextafter(float(Fraction(count, 2**53 - count)), inf)
++        rows = []
++        for row in dense:
++            magnitude = nextafter(nextafter(fsum(abs(float(value)) for value in row), inf), inf)
++            rows.append(nextafter(magnitude * factor + count * float(np.nextafter(0., 1.)), inf))
++        margins.append(np.asarray(rows))
++    return tuple(margins)
++
++
++def _expand_voltage_bounds(
++    maximum: np.ndarray, minimum: np.ndarray, error: np.ndarray | None,
++) -> tuple[np.ndarray, np.ndarray]:
++    if error is None:
++        return maximum, minimum
++    if error.shape != (maximum.shape[0],) or np.any(error < 0) or not np.isfinite(error).all():
++        raise ValueError("invalid voltage roundoff margin")
++    return np.nextafter(maximum + error[:, None], np.inf), np.nextafter(minimum - error[:, None], -np.inf)
++
++
+ # =============================================================================
+ # Budget-coupled IBP via 0/1 knapsack over pixel-flip decisions.
+ # =============================================================================
+@@ -57,6 +93,7 @@ def _compute_budgeted_s_h_bounds(
+     w1: np.ndarray,
+     num_steps: int,
+     threshold: float,
++    *, voltage_error: np.ndarray | None = None,
+ ) -> tuple[np.ndarray, np.ndarray]:
+     """Compute (s_h_min, s_h_max) via budget-coupled knapsack IBP.
+ 
+@@ -115,6 +152,7 @@ def _compute_budgeted_s_h_bounds(
+                 min_neg = np.zeros(n_hidden)
+             V_h_min[:, t] -= min_pos + min_neg
+ 
++    V_h_max, V_h_min = _expand_voltage_bounds(V_h_max, V_h_min, voltage_error)
+     return _spike_bounds_from_voltage(V_h_max, V_h_min, threshold, T, min_time=1)
+ 
+ 
+@@ -126,11 +164,16 @@ def _check_robust_from_s_h(
+     threshold: float,
+     orig_pred: int,
+     num_classes: int,
++    *, layer_bounds_return: list[tuple[np.ndarray, np.ndarray]] | None = None,
++    voltage_error: np.ndarray | None = None,
+ ) -> bool:
+     """Given (possibly-tightened) s_h bounds, check if output robustness follows."""
+     T = num_steps
+     V_o_max, V_o_min = _output_voltage_bounds(s_h_min, s_h_max, w2_flat, T, num_classes)
++    V_o_max, V_o_min = _expand_voltage_bounds(V_o_max, V_o_min, voltage_error)
+     s_o_min, s_o_max = _spike_bounds_from_voltage(V_o_max, V_o_min, threshold, T, min_time=2)
++    if layer_bounds_return is not None:
++        layer_bounds_return.append((s_o_min.copy(), s_o_max.copy()))
+     target_max = s_o_max[orig_pred]
+     for o in range(num_classes):
+         if o == orig_pred:
+@@ -184,6 +227,8 @@ def ibp_prove_robust_multilayer(
+     threshold: float,
+     orig_pred: int,
+     num_classes: int,
++    *, layer_bounds_return: list[tuple[np.ndarray, np.ndarray]] | None = None,
++    voltage_errors: Sequence[np.ndarray] | None = None,
+ ) -> bool:
+     """BC-IBP for multi-hidden-layer TTFS SNNs.
+ 
+@@ -208,53 +253,77 @@ def ibp_prove_robust_multilayer(
+     sound but progressively looser; use mainly as an existence proof of
+     completeness preservation in the multi-hidden regime.
+     """
++    if voltage_errors is not None and len(voltage_errors) != len(weights_list):
++        raise ValueError("voltage margin count differs from the network")
+     s_h_min, s_h_max = _compute_budgeted_s_h_bounds(
+         pixel_img, remaining_pixels, rem_neg, rem_pos,
+         weights_list[0], num_steps, threshold,
++        voltage_error=voltage_errors[0] if voltage_errors is not None else None,
+     )
+-    # Propagate through hidden_1 -> ... -> hidden_L (exclude last weight which is to output).
+-    n_layers_total = len(weights_list)  # = L_hidden + 1 (output)
+-    for layer_idx in range(1, n_layers_total - 1):
+-        w_layer = weights_list[layer_idx]
+-        if w_layer.ndim == 3:
+-            w_layer = w_layer[:, :, 0]  # (n_next, n_prev)
+-        n_next = w_layer.shape[0]
+-        V_max, V_min = _output_voltage_bounds(
+-            s_h_min, s_h_max, w_layer, num_steps, n_next,
+-        )
+-        # Layer (layer_idx+1) lies at synaptic-delay (layer_idx+1) from input.
+-        s_h_min, s_h_max = _spike_bounds_from_voltage(
+-            V_max, V_min, threshold, num_steps, min_time=layer_idx + 1,
+-        )
+-        if np.any(s_h_min > s_h_max):
+-            return True  # branch infeasible
+-    # Final output check
+-    w_out = weights_list[-1]
+-    if w_out.ndim == 3:
+-        w_out = w_out[:, :, 0]
+-    return _check_robust_from_s_h(
+-        s_h_min, s_h_max, w_out, num_steps, threshold, orig_pred, num_classes,
++    return _propagate_and_check_robust(
++        s_h_min, s_h_max, weights_list, num_steps, threshold, orig_pred, num_classes,
++        layer_bounds_return=layer_bounds_return, voltage_errors=voltage_errors,
+     )
+ 
+ 
+-def _propagate_and_check_robust(
+-    s_h1_min, s_h1_max, weights_list, num_steps, threshold, orig_pred, num_classes,
+-):
+-    """Propagate s_h1 bounds through layers 2+ and check output robustness.
++def ibp_prove_robust_box(
++    lower: np.ndarray, upper: np.ndarray, weights_list: Sequence[np.ndarray],
++    num_steps: int, threshold: float, orig_pred: int,
++    *, layer_bounds_return: list[tuple[np.ndarray, np.ndarray]] | None = None,
++    voltage_errors: Sequence[np.ndarray] | None = None,
++) -> bool:
++    """IF interval propagation for independent integer input-time intervals.
+ 
+-    Returns True iff the bounds prove robustness; False otherwise.
++    This first-layer calculation uses no shared budget, direction split or
++    knapsack. Later layers use the same propagation as budget-coupled IBP.
+     """
++    lo, hi = np.asarray(lower).reshape(-1), np.asarray(upper).reshape(-1)
++    if (len(weights_list) < 2 or lo.shape != hi.shape or not lo.size
++            or not np.isfinite(lo).all() or not np.isfinite(hi).all()
++            or np.any(lo != np.floor(lo)) or np.any(hi != np.floor(hi))
++            or np.any(lo < 0) or np.any(lo > hi) or np.any(hi >= num_steps)):
++        raise ValueError("invalid integer IF input intervals")
++    if voltage_errors is not None and len(voltage_errors) != len(weights_list):
++        raise ValueError("voltage margin count differs from the network")
++    first = np.asarray(weights_list[0]).reshape(weights_list[0].shape[0], -1)
++    if first.shape[1] != len(lo):
++        raise ValueError("IF input interval and weight dimensions differ")
++    maximum, minimum = _output_voltage_bounds(lo, hi, first, num_steps, len(first))
++    maximum, minimum = _expand_voltage_bounds(
++        maximum, minimum, voltage_errors[0] if voltage_errors is not None else None,
++    )
++    s_min, s_max = _spike_bounds_from_voltage(
++        maximum, minimum, threshold, num_steps, min_time=min(1, num_steps - 1),
++    )
++    return _propagate_and_check_robust(
++        s_min, s_max, weights_list, num_steps, threshold, orig_pred, weights_list[-1].shape[0],
++        layer_bounds_return=layer_bounds_return, voltage_errors=voltage_errors,
++    )
++
++
++def _propagate_and_check_robust(
++    s_h1_min: np.ndarray, s_h1_max: np.ndarray, weights_list: Sequence[np.ndarray],
++    num_steps: int, threshold: float, orig_pred: int, num_classes: int,
++    *, layer_bounds_return: list[tuple[np.ndarray, np.ndarray]] | None = None,
++    voltage_errors: Sequence[np.ndarray] | None = None,
++) -> bool:
++    """Propagate first-hidden intervals through later layers and check argmin."""
+     s_min, s_max = s_h1_min, s_h1_max
+-    n_layers_total = len(weights_list)
+-    for layer_idx in range(1, n_layers_total - 1):
++    if layer_bounds_return is not None:
++        layer_bounds_return.append((s_min.copy(), s_max.copy()))
++    for layer_idx in range(1, len(weights_list) - 1):
+         w_layer = weights_list[layer_idx]
+         if w_layer.ndim == 3:
+             w_layer = w_layer[:, :, 0]
+-        n_next = w_layer.shape[0]
+-        V_max, V_min = _output_voltage_bounds(s_min, s_max, w_layer, num_steps, n_next)
++        V_max, V_min = _output_voltage_bounds(s_min, s_max, w_layer, num_steps, w_layer.shape[0])
++        V_max, V_min = _expand_voltage_bounds(
++            V_max, V_min, voltage_errors[layer_idx] if voltage_errors is not None else None,
++        )
+         s_min, s_max = _spike_bounds_from_voltage(
+-            V_max, V_min, threshold, num_steps, min_time=layer_idx + 1,
++            V_max, V_min, threshold, num_steps, min_time=min(layer_idx + 1, num_steps - 1),
+         )
++        if layer_bounds_return is not None:
++            layer_bounds_return.append((s_min.copy(), s_max.copy()))
+         if np.any(s_min > s_max):
+             return True
+     w_out = weights_list[-1]
+@@ -262,6 +331,8 @@ def _propagate_and_check_robust(
+         w_out = w_out[:, :, 0]
+     return _check_robust_from_s_h(
+         s_min, s_max, w_out, num_steps, threshold, orig_pred, num_classes,
++        layer_bounds_return=layer_bounds_return,
++        voltage_error=voltage_errors[-1] if voltage_errors is not None else None,
+     )
+ 
+ 
+diff --git a/code/snnverify/verification/lif_bnb.py b/code/snnverify/verification/lif_bnb.py
+index 891c250..ac13a64 100644
+--- a/code/snnverify/verification/lif_bnb.py
++++ b/code/snnverify/verification/lif_bnb.py
+@@ -21,6 +21,10 @@ from snnverify.verification.protocol import (
+ from snnverify.models.lif_numpy import LIFLayerForwardResult, lif_ttfs_forward_batch
+ 
+ 
++class LIFVerificationTimeout(TimeoutError):
++    """Shared deadline interruption for verification and experiment drivers."""
++
++
+ @dataclass(frozen=True)
+ class LIFModelSpec:
+     weights: tuple[np.ndarray, ...]
+@@ -586,12 +590,9 @@ def verify_lif_ttfs(
+         bound_cache: dict[tuple[Any, ...], bool] = {}
+         state_cache: set[tuple[int, ...]] = set()
+ 
+-        class VerificationTimeout(Exception):
+-            pass
+-
+         def check_deadline() -> None:
+             if time.perf_counter() >= deadline:
+-                raise VerificationTimeout
++                raise LIFVerificationTimeout
+ 
+         def exact_candidate() -> bool:
+             nonlocal witness, numerical_seen
+@@ -732,19 +733,7 @@ def verify_lif_ttfs(
+                 shifts[index] = 0
+             return dfs(position + 1, remaining)
+ 
+-        try:
+-            found = dfs(0, threat.budget)
+-        except VerificationTimeout:
+-            return LIFVerificationResult(
+-                LIFVerdict.TIMEOUT,
+-                int(baseline_prediction),
+-                config.method,
+-                threat.budget,
+-                threat.shift_step,
+-                time.perf_counter() - started,
+-                stats,
+-                reason="per-sample timeout",
+-            )
++        found = dfs(0, threat.budget)
+         if found:
+             return LIFVerificationResult(
+                 LIFVerdict.NOT_ROBUST,
+@@ -778,6 +767,13 @@ def verify_lif_ttfs(
+             stats,
+             reason="complete finite shift tree exhausted or soundly pruned",
+         )
++    except LIFVerificationTimeout:
++        return LIFVerificationResult(
++            LIFVerdict.TIMEOUT,
++            int(baseline_prediction if baseline_prediction is not None else -1),
++            config.method, threat.budget, threat.shift_step,
++            time.perf_counter() - started, stats, reason="per-sample timeout",
++        )
+     except Exception as error:
+         return LIFVerificationResult(
+             LIFVerdict.ERROR,
+diff --git a/code/snnverify/verification/lif_bounds.py b/code/snnverify/verification/lif_bounds.py
+index fe9798e..94e18bb 100644
+--- a/code/snnverify/verification/lif_bounds.py
++++ b/code/snnverify/verification/lif_bounds.py
+@@ -61,6 +61,18 @@ class LIFBCIBPResult:
+     layers: tuple[LIFSpikeBounds, ...] = ()
+ 
+ 
++@dataclass(frozen=True)
++class LIFVoltageBounds:
++    """Observed final voltage cells; recording does not change the bound."""
++
++    starts: Array
++    ends: Array
++    lower: Array
++    upper: Array
++    point_lower: Array
++    point_upper: Array
++
++
+ def canonical_shift_options(
+     input_time: float,
+     budget: int,
+@@ -470,6 +482,7 @@ def _extract_spike_bounds_batched(
+     min_time_step: float,
+     threshold: float,
+     interval_bound: Callable[[Array, Array], tuple[Array, Array]],
++    voltage_trace: list[LIFVoltageBounds] | None = None,
+ ) -> LIFSpikeBounds:
+     """Convert batched sound voltage cells into first-spike bounds."""
+     if time_step <= 0.0 or min_time_step <= 0.0 or min_time_step > time_step:
+@@ -504,6 +517,13 @@ def _extract_spike_bounds_batched(
+     )
+     upper = combined_upper[:cell_count]
+     point_lower = combined_lower[cell_count:]
++    if voltage_trace is not None:
++        voltage_trace.append(LIFVoltageBounds(
++            starts=starts.copy(), ends=ends.copy(),
++            lower=combined_lower[:cell_count].copy(), upper=upper.copy(),
++            point_lower=point_lower.copy(),
++            point_upper=combined_upper[cell_count:].copy(),
++        ))
+     earliest = np.full(n_neurons, np.inf, dtype=np.float64)
+     latest = np.full(n_neurons, np.inf, dtype=np.float64)
+     for neuron in range(n_neurons):
+@@ -612,10 +632,13 @@ def lif_bcibp_bound_node(
+     backend: LIFBackend = LIFBackend.NUMPY,
+     device: str | None = None,
+     numerical_tolerance: float = 0.0,
++    voltage_trace: list[LIFVoltageBounds] | None = None,
+ ) -> LIFBCIBPResult:
+     """Sound subtree certificate for an arbitrary-depth feed-forward LIF SNN."""
+     if not weights_list:
+         raise ValueError("weights_list must not be empty")
++    if voltage_trace is not None:
++        voltage_trace.clear()
+     if no_spike_time < input_max:
+         raise ValueError("no_spike_time must not precede input_max")
+     times = np.asarray(input_times, dtype=np.float64).reshape(-1)
+@@ -667,6 +690,7 @@ def lif_bcibp_bound_node(
+             min_time_step,
+             threshold,
+             first_bound,
++            voltage_trace,
+         )
+     ]
+ 
+@@ -680,6 +704,12 @@ def lif_bcibp_bound_node(
+                     silent.copy(), silent.copy(), silent.copy(), no_spike_time
+                 )
+             )
++            if voltage_trace is not None:
++                empty = np.empty((0, layer_weights.shape[0]), dtype=np.float64)
++                voltage_trace.append(LIFVoltageBounds(
++                    starts=np.empty(0), ends=np.empty(0), lower=empty.copy(),
++                    upper=empty.copy(), point_lower=empty.copy(), point_upper=empty.copy(),
++                ))
+             continue
+         layer_start = float(np.min(finite))
+         layer_tail = min(
+@@ -699,6 +729,7 @@ def lif_bcibp_bound_node(
+                 min_time_step,
+                 threshold,
+                 layer_bound,
++                voltage_trace,
+             )
+         )
+ 
+diff --git a/code/tests/test_lif_bnb.py b/code/tests/test_lif_bnb.py
+index b59f0a1..648270d 100644
+--- a/code/tests/test_lif_bnb.py
++++ b/code/tests/test_lif_bnb.py
+@@ -3,6 +3,7 @@ from __future__ import annotations
+ 
+ import itertools
+ import unittest
++from unittest.mock import patch
+ 
+ import numpy as np
+ 
+@@ -10,6 +11,7 @@ from snnverify.verification.lif_bnb import (
+     LIFModelSpec,
+     LIFThreatSpec,
+     LIFVerifyConfig,
++    LIFVerificationTimeout,
+     verify_lif_ttfs,
+ )
+ from snnverify.verification.lif_bounds import (
+@@ -28,6 +30,17 @@ def enumerate_shifts(n_inputs: int, budget: int):
+ 
+ 
+ class FullLIFBnBTests(unittest.TestCase):
++    def test_experiment_deadline_is_timeout_instead_of_error(self) -> None:
++        with patch("snnverify.verification.lif_bnb._prediction_and_margin",
++                   side_effect=LIFVerificationTimeout):
++            result = verify_lif_ttfs(
++                self.model, self.times, LIFThreatSpec(1, .4, 0.0, 1.5),
++                LIFVerifyConfig(method=LIFMethod.EXHAUSTIVE, timeout_s=30.0),
++            )
++        self.assertIs(result.verdict, LIFVerdict.TIMEOUT)
++        self.assertIsNone(result.error)
++        self.assertEqual(result.stats.bound_prunes, 0)
++
+     def setUp(self) -> None:
+         self.times = np.asarray([0.2, 0.7, 1.1], dtype=np.float64)
+         self.weights = (
+diff --git a/code/tests/test_lif_bnb_ibp.py b/code/tests/test_lif_bnb_ibp.py
+index 4942eaa..85634e2 100644
+--- a/code/tests/test_lif_bnb_ibp.py
++++ b/code/tests/test_lif_bnb_ibp.py
+@@ -15,7 +15,9 @@ import numpy as np
+ from snnverify.verification.lif_bounds import (
+     alpha_psp_interval,
+     input_voltage_bounds_mckp,
++    lif_bcibp_bound_node,
+     lif_bcibp_prove_robust,
++    LIFVoltageBounds,
+ )
+ from snnverify.models.lif_numpy import lif_first_spike_layer, lif_ttfs_forward
+ 
+@@ -27,6 +29,51 @@ def enumerate_shifts(n_inputs: int, budget: int):
+ 
+ 
+ class LIFBCIBPTests(unittest.TestCase):
++    def test_voltage_observation_preserves_bounds_and_encloses_fixed_input(self) -> None:
++        times = np.asarray([0.2, 0.7, 1.1])
++        weights = [np.asarray([[3.0, 2.0, 1.5], [2.5, -0.4, 2.2]]),
++                   np.asarray([[3.0, 1.5], [1.2, 3.0]])]
++        options = dict(budget=0, shift_step=.4, input_min=0.0,
++                       input_max=1.5, time_step=.1, min_time_step=.025)
++        plain = lif_bcibp_bound_node(times, weights, **options)
++        trace: list[LIFVoltageBounds] = []
++        observed = lif_bcibp_bound_node(times, weights, voltage_trace=trace, **options)
++        self.assertEqual((plain.robust, plain.reason), (observed.robust, observed.reason))
++        self.assertEqual(len(trace), len(weights))
++        active = np.ones(times.size, dtype=bool)
++        for weight, cells, original, recorded in zip(weights, trace, plain.layers, observed.layers):
++            np.testing.assert_array_equal(original.earliest, recorded.earliest)
++            np.testing.assert_array_equal(original.latest, recorded.latest)
++            np.testing.assert_array_equal(original.possible_latest, recorded.possible_latest)
++            self.assertTrue(np.all(cells.starts < cells.ends))
++            for fraction in (0.0, .5, 1.0):
++                evaluation_times = cells.starts + fraction * (cells.ends - cells.starts)
++                age = np.maximum(evaluation_times[:, None] - times[None, :], 0.0)
++                voltage = (age * np.exp(-age) * active[None, :]) @ weight.T
++                self.assertTrue(np.all(cells.lower <= voltage + 1e-12))
++                self.assertTrue(np.all(cells.upper >= voltage - 1e-12))
++                if fraction == 1.0:
++                    self.assertTrue(np.all(cells.point_lower <= voltage + 1e-12))
++                    self.assertTrue(np.all(cells.point_upper >= voltage - 1e-12))
++            forward = lif_first_spike_layer(times, weight, active)
++            times, active = forward.times, forward.spiked
++
++    def test_voltage_observation_keeps_silent_layer_positions(self) -> None:
++        trace: list[LIFVoltageBounds] = []
++        result = lif_bcibp_bound_node(
++            np.asarray([.2, .7]), [np.zeros((2, 2)), np.zeros((3, 2))],
++            budget=1, shift_step=.2, input_min=0.0, input_max=1.0,
++            no_spike_time=2.0, time_step=.05, voltage_trace=trace,
++        )
++        self.assertEqual(len(trace), len(result.layers))
++        self.assertEqual(trace[1].lower.shape, (0, 3))
++        lif_bcibp_bound_node(
++            np.asarray([.2, .7]), [np.zeros((2, 2))],
++            budget=0, shift_step=.2, input_min=0.0, input_max=1.0,
++            no_spike_time=2.0, time_step=.05, voltage_trace=trace,
++        )
++        self.assertEqual(len(trace), 1)
++
+     def test_all_silent_terminal_tie_certifies_only_class_zero(self) -> None:
+         input_times = np.asarray([0.2, 0.7], dtype=np.float64)
+         weights = [
+diff --git a/code/tests/test_lif_protocol.py b/code/tests/test_lif_protocol.py
+index ccaeaf6..7a3ec82 100644
+--- a/code/tests/test_lif_protocol.py
++++ b/code/tests/test_lif_protocol.py
+@@ -6,6 +6,7 @@ from snnverify.paths import LIF_MANIFEST
+ import inspect
+ import itertools
+ import json
++import signal
+ from pathlib import Path
+ import sys
+ import tempfile
+@@ -21,7 +22,7 @@ from snnverify.verification.lif_cleb import canonical_perturbation_batches, lif_
+ from snnverify.datasets.lif import _stratified_validation_indices, bins_to_times
+ import snnverify.training.matrix as lif_training_matrix
+ from snnverify.experiments.lif import (
+-    _fixed_sample_ids, _suite_values, append_jsonl, audit_results, parse_args,
++    ExperimentArgs, _fixed_sample_ids, _suite_values, append_jsonl, audit_results, execute, parse_args,
+     read_rows,
+ )
+ from snnverify.verification.protocol import LIFBackend, LIFMethod, LIFVerdict, SampleProtocol, Suite
+@@ -35,6 +36,28 @@ def rows_from_batches(batches):
+ 
+ 
+ class LIFProtocolTests(unittest.TestCase):
++    def test_experiment_alarm_times_out_and_preserves_skip_policy(self) -> None:
++        args = ExperimentArgs()
++        args.backend = LIFBackend.NUMPY
++        jobs = [{"job_id": f"sample-{index}", "dataset": "toy", "architecture": [2],
++                 "delta": 2, "method": LIFMethod.BNB_COUPLED, "timeout_s": 300.0}
++                for index in range(4)]
++        rows: list[dict[str, object]] = []
++
++        def alarm(job: dict[str, object], config: ExperimentArgs) -> dict[str, object]:
++            signal.raise_signal(signal.SIGALRM)
++            raise AssertionError("experiment alarm did not interrupt the job")
++
++        previous = signal.getsignal(signal.SIGALRM)
++        with tempfile.TemporaryDirectory() as directory:
++            with patch("snnverify.experiments.lif.run_job", side_effect=alarm) as run:
++                execute(jobs, rows, Path(directory) / "results.jsonl", args)
++                self.assertEqual(run.call_count, 2)
++        self.assertEqual([row["result"]["verdict"] for row in rows],
++                         [LIFVerdict.TIMEOUT, LIFVerdict.TIMEOUT, LIFVerdict.SKIP, LIFVerdict.SKIP])
++        self.assertEqual(signal.getsignal(signal.SIGALRM), previous)
++        self.assertEqual(signal.getitimer(signal.ITIMER_REAL), (0.0, 0.0))
++
+     def test_cli_modes_are_enums_after_argument_parsing(self) -> None:
+         with patch.object(sys, "argv", [
+             "lif_bnb_experiments.py", "--suite", "cleb", "--backend", "torch",
+diff --git a/lat.md/lat.md b/lat.md/lat.md
+index 18a0a2f..0141fde 100644
+--- a/lat.md/lat.md
++++ b/lat.md/lat.md
+@@ -6,6 +6,6 @@ This graph records the paper-relevant model, verification method, experiment pro
+ - [[verification]] — Perturbation model, BC-IBP, BnB, and soundness obligations.
+ - [[experiments]] — Training selection and IF-to-LIF experiment correspondence.
+ - [[results]] — Current LIF results and evidence map.
+-- [[results-if]] — Reported IF results and their soundness audit.
++- [[results-if]] — Reported IF results, their soundness audit, and deep IF CROWN/BnB verification and performance diagnostics.
+ - [[todo]] — Prioritized paper corrections, analyses, and completion gates.
+ - [[neurips-preflight]] — Post-submission notation review, reviewer evidence, and open claim checks.
+diff --git a/lat.md/results-if.md b/lat.md/results-if.md
+index 52c9fd2..e9b0844 100644
+--- a/lat.md/results-if.md
++++ b/lat.md/results-if.md
+@@ -164,6 +164,991 @@ High-budget completed medians are selection-biased because easy adversaries
+ finish while hard robust cases time out. Outcome counts, not those medians,
+ support the conclusion that performance degrades sharply above $\Delta=2$.
+ 
++## Deep cumulative-IF CROWN and branch-and-bound audit (2026-11-27)
++
++This synthetic study tests the historical discrete-time cumulative IF model
++implemented by `snnverify.models.if_numpy.forward`. The threshold is strictly
++exceeded, every weighted layer adds one time bin, outputs are clamped to the
++terminal bin, and the decoder chooses the lowest-index earliest output.
++These results concern this IF model; they do not establish deep LIF or ETTFS
++verification performance or trained-network scalability.
++
++### Protocol and backward CROWN
++
++The matched suite contains 136 cases: hidden depths 1, 3, 7 and 15, width 3,
++two output neurons, total input-time L1 budgets 1 and 2, and seed 42. Every
++depth has 16 random signed cases, 16 active signed cases, and two controlled
++cases. All depths use 26 time bins, with terminal bin 25. Within each model
++and family, the input center, hidden-weight prefixes, readout weights and
++horizon are shared across depths. No case is filtered by verdict or output
++ties. Each case has only three input times; budgets 1 and 2 allow 7 and 24
++inputs respectively, giving 2,108 exact executions across the suite.
++
++Active signed rows contain both positive and negative weights and have total
++weight above threshold. Every neuron in that family fires before the terminal
++bin on every allowed input. Random signed models can instead become entirely
++terminal-clamped at depth. Controlled models preserve copied input channels
++with distinct baseline output times.
++
++CROWN starts directly from each competitor's output time minus the baseline
++class's output time. At every preceding layer, contributions to the same graph
++node are summed before its lower or upper affine bound is selected. A zero
++aggregate coefficient is therefore cancelled before relaxing that node.
++Intermediate neuron intervals are also obtained by backward substitution.
++Local IF affine bounds use input-order cells, LP slopes optimized at the box
++midpoint, and exact-rational intercept correction and validation. Slopes are
++fixed during backward substitution. A shared nonlinear ancestor cancels
++exactly in the regression controls at all four tested depths.
++
++The earlier forward-affine experiment had 59 root certificates; corrected
++backward CROWN has 60 on the same 136 cases. BC-IBP has 66. BC-IBP alone
++certifies ten cases missed by CROWN, and CROWN alone certifies four cases
++missed by BC-IBP. BC-IBP enforces the budget in its first-layer voltage bound;
++CROWN's local IF planes are fitted over boxes and can include jointly
++budget-infeasible spike orders. These implementations are empirically
++complementary.
++
++### Verification with bounds at every branch
++
++At every visited node, BC-IBP checks all required directional budget splits.
++In the combined method, every BC-IBP failure triggers CROWN, without a
++periodic or depth-dependent call filter. Both methods use the same branching
++order: fix consecutive input coordinates, trying values in increasing shift
++cost and then time. The fixed prefix is immutable within a node; its L1 cost
++is subtracted from the original budget, and only unfixed coordinates receive
++the remaining budget. A failed bound is inconclusive. Non-robust verdicts
++require replay by the canonical forward; a discharged tree proves robustness.
++
++The latest unprofiled rerun, stored under
++`results/if_affine_profile_deep_20261127/baseline/`, gives:
++
++| Method | Robust | Not robust | Timeout | Root certificates | Visited nodes | Sum of search times |
++|---|---:|---:|---:|---:|---:|---:|
++| BC-IBP + branching | 129 | 7 | 0 | 66 | 797 | 0.9253 s |
++| BC-IBP, then CROWN, then branching | 129 | 7 | 0 | 70 | 702 | 20.1927 s |
++
++CROWN is called 187 times and proves 17 node domains: four roots and 13 child
++nodes. Visited nodes decrease by 11.9%, but the combined search takes about
++21.8 times as long in this small-input setting. Both methods' final verdicts
++match complete enumeration in all 136 cases. Each pruned node is checked
++against every matching oracle input; the combined run also performs 3,830
++checks of its backward CROWN margin forms against exact output differences.
++
++| Hidden layers | Cases | Final robust / not robust, both methods | Root certificates, BC-IBP | Root certificates, combined | Nodes, BC-IBP | Nodes, combined |
++|---:|---:|---:|---:|---:|---:|---:|
++| 1 | 34 | 29 / 5 | 18 | 21 | 113 | 95 |
++| 3 | 34 | 32 / 2 | 14 | 15 | 263 | 197 |
++| 7 | 34 | 34 / 0 | 16 | 16 | 231 | 220 |
++| 15 | 34 | 34 / 0 | 18 | 18 | 190 | 190 |
++
++The active signed family separates depth effects from forced-terminal
++outputs. Its results are:
++
++| Hidden layers | Cases | Final robust / not robust, both methods | Root BC-IBP | Root CROWN alone | Root combined | Nodes, BC-IBP / combined |
++|---:|---:|---:|---:|---:|---:|---:|
++| 1 | 16 | 13 / 3 | 4 | 3 | 5 | 78 / 67 |
++| 3 | 16 | 15 / 1 | 1 | 0 | 1 | 184 / 150 |
++| 7 | 16 | 16 / 0 | 0 | 0 | 0 | 172 / 161 |
++| 15 | 16 | 16 / 0 | 0 | 0 | 0 | 172 / 172 |
++
++Baseline output ties occur in 10, 14, 14 and 16 of these 16 cases at the four
++respective depths. Deep random-signed root success also includes entirely
++terminal-clamped models. Thus aggregate root success must not be interpreted
++as effective discrimination in normally firing deep networks. Complete BnB
++resolves all tested cases because their input threat sets are small; this is
++not evidence of efficient verification of high-dimensional trained networks.
++
++For `active_signed_m02_h7_d2`, backward CROWN improves the output-difference
++lower bound from -35.6061 in the previous forward-affine report to -2.4865.
++All 24 admissible inputs actually have output difference zero. From the
++second weighted layer onward, every neuron within a layer fires at the same
++time on each admissible input, while the independently fitted local planes
++still permit slack. Coefficient cancellation for the same graph node works;
++these local relaxations do not fully recover the equalities between distinct
++neurons in this example.
++
++### Time spent constructing local affine bounds
++
++"Rebuilding a bound" here means constructing a neuron's local affine lower
++and upper planes again for a different presynaptic time box. A cache miss
++triggers input-order feasibility and vertex enumeration, up to two LP solves,
++exact-rational intercept correction, and checks at the constraint points.
++The cache key includes weights, input-box endpoints and IF dynamics. A
++changed box therefore often needs another entry.
++
++The 187 CROWN calls request 4,121 local bounds. Of these, 969 are cache hits
++and 3,152 are newly constructed; the miss rate is 76.5%. The run executes
++5,056 LP solves. Existing cache reuse is preserved between nodes within a
++search, with a cold local cache at the start of each case.
++
++An unprofiled replay of exactly the same node domains takes 19.5530 s with
++this ordinary cache policy. Replaying with all required local bounds already
++cached takes 1.8092 s on average over two repeats, a 90.7% reduction. Every
++complete exact-rational certificate is identical in the cold-cache,
++warm-cache and profiled replays. This fully cached replay is a control that
++isolates construction cost; it is not an implemented speedup for previously
++unseen child domains.
++
++| Hidden layers | CROWN calls | Ordinary-cache mean time per call | Fully cached mean time per call |
++|---:|---:|---:|---:|
++| 1 | 30 | 25.59 ms | 1.16 ms |
++| 3 | 58 | 43.80 ms | 2.65 ms |
++| 7 | 55 | 109.22 ms | 7.90 ms |
++| 15 | 44 | 232.68 ms | 26.96 ms |
++
++A separate cProfile replay attributes 90.4% of instrumented CROWN time to
++local-bound construction, 7.4% to backward substitution, 1.6% to optimizing
++linear forms over the input domain, and 0.6% elsewhere. LP solves account
++for 6.8% of total instrumented time, as a subset of local-bound construction.
++Input-order vertex generation, Fraction comparisons, arithmetic, hashing and
++rational certificate checks account for much of the remaining construction
++cost. These percentages include profiler overhead: cProfile takes 237.8 s
++versus 19.55 s for the unprofiled cold-cache replay. The unprofiled cache
++control is the basis for the construction-cost conclusion.
++
++Intermediate neuron bounds cause 8,616 backward-substitution calls across the
++187 CROWN invocations. At 15 hidden layers, each invocation performs 96
++backward substitutions, including the intermediate lower/upper bounds and
++two output specifications. Repeated intermediate-bound back-substitution is
++a secondary cost that remains after local planes are cached.
++
++### Cache space and temporary allocations
++
++Cache storage grows linearly with the number of retained neuron-bound
++entries and their fan-in, with additional dependence on the bit length of
++exact rational numerators and denominators. The LRU cache is capped at 4,096
++entries. It retains lookup keys and final affine bounds plus small metadata;
++order-cell vertex sets and LP matrices are temporary.
++
++The largest cache in this suite occurs at
++`active_signed_m02_h15_d2`: 170 entries across nine CROWN calls. A separate
++tracemalloc run measures:
++
++| Allocation | Python-tracked memory |
++|---|---:|
++| Retained local-bound cache, measured by clearing it | 318,724 bytes, about 311 KiB |
++| Peak extra allocation during ordinary-cache replay, including the cache | 818,212 bytes, about 799 KiB |
++| Extra retention of nine full certificates for profiling comparisons | 476,860 bytes, about 466 KiB |
++
++Libraries are initialized before measurement, garbage collection precedes
++snapshots, and native LP-solver allocations are outside this measurement.
++The ordinary replay ends with 170 entries and the warm replay also ends with
++170; warming adds no new cache entry. The aggregate 3,152 cache misses across
++all cases are not simultaneously retained: the experiment clears the cache
++between cases. Keeping full certificates for equality checks is profiling
++storage, not a requirement of the search.
++
++Parent-plane reuse on contained child boxes and integer processing of
++integer-valued order-cell vertices are follow-up optimization candidates.
++Neither optimization is included in the timings above.
++
++### Reproduction and artifacts
++
++```bash
++PYTHONPATH=code OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
++python -m snnverify.experiments.audits.if_affine \
++  --suite deep --hidden-depths 1 3 7 15 --models-per-depth 8 \
++  --budgets 1 2 --width 3 --seed 42 --branch-and-bound \
++  --branch-timeout 30 \
++  --compare-to results/if_affine_bnb_deep_20261127/summary.json \
++  --output results/if_affine_profile_deep_20261127/baseline/summary.json
++
++PYTHONPATH=code OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
++python -m snnverify.experiments.audits.if_affine_profile
++```
++
++The search uses the same 30-second per-case/per-method limit and deterministic
++branch order for both methods. Its times include search and certificate
++construction, excluding oracle enumeration and post-run oracle checking.
++The completed study also passes the 23 affine/search regression tests and
++static type checks of the affected verifier and audit modules.
++
++- `results/if_affine_crown_deep_20261127/summary.json`: corrected root certificates and exact margin ranges.
++- `results/if_affine_bnb_deep_20261127/`: first every-node branching comparison.
++- `results/if_affine_profile_deep_20261127/baseline/`: latest oracle-checked search rerun, per-case and per-depth CSVs.
++- `results/if_affine_profile_deep_20261127/summary.json`: replay protocol and per-case stage/counter data.
++- `results/if_affine_profile_deep_20261127/nodes.csv`, `functions.csv`, `profiles/*.prof`: per-node cache data and function profiles.
++- `results/if_affine_profile_deep_20261127/profile.png` and `.pdf`: unprofiled replay time and instrumented stage attribution.
++- `results/if_affine_profile_deep_20261127/memory.json`: cache and profiling-retention allocation measurement.
++
++## MNIST two-hidden CROWN replay (2026-11-27)
++
++This replay uses the existing `models/if/5_784_100_100_10` checkpoint and the
++recorded MNIST test samples, rather than the three-input synthetic networks
++above. The architecture is 784--100--100--10, the threshold is 100, and there
++are five integer time bins. Weights, input encoding, synaptic delay, terminal
++clamp and lowest-index decoder are unchanged. Checkpoint metadata is in
++`convert_meta.txt`; no model is retrained for this experiment.
++
++### Matched cases and method
++
++The source reports are `results/bench/cleb_bench_784_100_100_10_d1.json` and
++`cleb_bench_784_100_100_10_d2.json`, both using seed 42 and the test split.
++Sample IDs are taken directly from their rows:
++
++- Budget 1: 6252, 1731, 6340, 576, 6363, 3999, 6033, 9930, 7051, 8158.
++- Budget 2: 6252, 1731, 6340, 576, 6363.
++
++These saved JSON counts differ from the historical paper-table denominators
++elsewhere in this ledger; the replay reports its own matched cohorts.
++Baseline predictions and labels match the saved rows for every case. Weight,
++reference-report and verifier-source hashes are saved with the results.
++
++Large fan-in uses `IFAffineRelaxation.TIME_GRID` in the same affine verifier.
++The small-fan-in order-cell LP reference remains a separately selected
++relaxation. The time-grid construction bounds binary spike-arrival
++indicators, signed voltage sums, strict threshold indicators and the OR of
++all preceding crossings. A first-spike time is the terminal bin minus the
++number of pre-terminal time positions at which a crossing has already
++occurred. This gives local affine time bounds without enumerating input
++orders or solving neuron LPs. Coefficients and intercepts are represented by
++exact rationals; downward-rounded dyadic threshold slopes avoid unrelated
++large denominator factors. The construction covers float64 forward voltage
++roundoff as well as the strict threshold.
++
++Both search methods use BC-IBP with conservative voltage-roundoff margins.
++For CROWN, intermediate intervals are the union of BC-IBP intervals over all
++directional budget splits at that node. A node whose output time is fixed
++by these intervals is substituted as an exact constant on the same input
++domain. The remaining nodes use the time-grid planes. Output differences
++are back-substituted directly, with shared-node coefficient aggregation.
++
++Both methods use the same input-coordinate DFS and remaining total-L1
++budget. Every BC-IBP failure invokes CROWN in the combined method; there are
++no input filters or selective CROWN schedules. Constructing an input box now
++computes the fixed-prefix cost once per endpoint vector, avoiding the former
++repeated summation for every input coordinate.
++
++Search limits reuse each source report's oracle-timeout setting: 120 s per
++case/method at budget 1, and 30 s at budget 2. The timer is checked at node
++and certificate boundaries; one in-flight certificate can overrun it. The
++largest observed overrun is 2.293 s. Reported search times exclude data
++loading, independent oracle enumeration and shared static network preparation,
++including precomputation of roundoff margins. They include baseline forward,
++all branch processing and certificate work. Runs are sequential with one
++OpenBLAS/OMP thread and a cold time-grid bound cache at each search's start.
++
++### Completed comparison
++
++All 30 scheduled searches finished with a verdict or timeout:
++
++| Budget | Method | Cases | Robust | Not robust | Timeout | Root certificates | Sum of search times |
++|---:|---|---:|---:|---:|---:|---:|---:|
++| 1 | BC-IBP + branching | 10 | 7 | 3 | 0 | 4 | 21.986 s |
++| 1 | BC-IBP, then CROWN, then branching | 10 | 6 | 1 | 3 | 4 | 665.931 s |
++| 2 | BC-IBP + branching | 5 | 3 | 1 | 1 | 0 | 78.202 s |
++| 2 | BC-IBP, then CROWN, then branching | 5 | 0 | 0 | 5 | 0 | 154.997 s |
++
++CROWN runs 2,553 times, including 2,458 calls at budget 1 and 95 at budget 2.
++It supplies zero additional root or child-node certificates. The seven cases
++that finish under both methods have identical visited-node counts. Smaller
++aggregate node counts under the combined method are caused by timeouts and
++must not be described as a pruning gain.
++
++Examples:
++
++| Budget | Sample | BC-IBP + branching | Combined method |
++|---:|---:|---|---|
++| 1 | 3999 | Robust, 5.321 s | Timeout, 120.086 s |
++| 1 | 6033 | Robust, 3.799 s | Robust, 111.004 s |
++| 1 | 9930 | Robust, 2.347 s | Robust, 102.021 s |
++| 2 | 1731 | Robust, 16.507 s | Timeout, 30.016 s |
++| 2 | 6340 | Robust, 10.379 s | Timeout, 31.033 s |
++| 2 | 576 | Timeout, 30.003 s | Timeout, 30.989 s |
++| 2 | 6363 | Robust, 15.465 s | Timeout, 30.666 s |
++
++With these planes and this exact-rational implementation, adding CROWN at
++every node provides no additional pruning and worsens the number of resolved
++cases within the matched time limits. This is a result for the implemented
++time-grid relaxation on this checkpoint, not a comparison using the
++exponentially enumerated order-cell planes at fan-in 784.
++
++### Validation and reproduction
++
++A new independent budget-one enumeration uses the canonical NumPy forward,
++with no filters or certificate pruning. It completes all ten cases and all
++8,510 admissible inputs, reproducing seven robust cases and three adversarial
++cases from the saved report. Every completed budget-one search agrees with
++this oracle, and every search witness at either budget is replayed through
++the canonical forward and checked against the L1 budget.
++
++The four saved budget-two DFS-oracle timeouts are not relabelled as fresh
++complete-enumeration results. Their saved CLEB verdicts were robust; the
++three new budget-two robust search verdicts agree with those verdicts. The
++remaining sample 576 is unresolved by both searches at 30 s.
++
++The 25 affine/search regression tests pass, including exhaustive five-input
++signed-neuron grids, near-threshold float64 cancellation, and backward
++CROWN with BC-IBP intervals. Static checks pass for all seven affected verifier,
++audit and test modules.
++
++```bash
++PYTHONPATH=code OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
++python -m snnverify.experiments.audits.if_affine_mnist
++```
++
++The runner resumes only when saved configuration, checkpoint hashes and
++verifier-source hashes match. Main artifacts are under
++`results/if_affine_mnist_20261127/`:
++
++- `summary.json`: configuration, hashes, per-search records, fresh budget-one oracles and aggregate counts.
++- `cases.csv`: outcomes, times, node counts and bound-call counts for all 30 searches.
++- `aggregate.csv`: the four budget/method rows above.
++
++Initial interrupted measurements before the input-box cost fix and before
++constant-node substitution are retained separately under
++`results/if_affine_mnist_before_domain_fix_20261127/` and
++`results/if_affine_mnist_before_constant_folding_20261127/`; neither is included
++in the completed comparison.
++
++### Standalone CROWN comparison (2026-11-27)
++
++The added `IFBranchMethod.CROWN` mode performs no BC-IBP calls, budget-DP
++initialization, BC-IBP pruning, or substitution of nodes fixed by BC-IBP.
++Its intermediate neuron time boxes are computed by CROWN unit
++back-substitution, and its class differences use the same backward CROWN
++engine and time-grid local affine relaxation as the combined method. Local
++voltage intervals inside the time-grid relaxation are part of that primitive,
++not BC-IBP precomputed intervals. The standalone mode is tested independently
++against every admissible input of a small signed network.
++
++All three methods are rerun on the same 15 recorded sample/budget pairs.
++These 45 fresh searches use four independent workers pinned to distinct
++physical CPU cores 1, 3, 5 and 6. Within a matched case, the three methods run
++sequentially on the same core, with one OpenBLAS/OMP thread, identical input
++DFS, and the same 120 s / 30 s limits for budgets 1 / 2. Each method starts
++with a cold time-grid cache. Checkpoints inside local-bound construction and
++backward substitution interrupt an unfinished CROWN query when its search
++deadline expires; an interrupted query supplies no certificate. These
++checkpoints apply to both CROWN-enabled modes. The largest timeout overrun
++in this comparison is 0.089 s.
++
++The following times belong to this four-core comparison, not the preceding
++single-process replay. They are sums of per-search wall times, including
++timeouts, rather than total parallel elapsed time or repeated paper timings.
++
++| Budget | Method | Cases | Robust | Not robust | Timeout | Root certificates | Sum of search times |
++|---:|---|---:|---:|---:|---:|---:|---:|
++| 1 | BC-IBP + branching | 10 | 7 | 3 | 0 | 4 | 22.562 s |
++| 1 | BC-IBP, then CROWN, then branching | 10 | 6 | 1 | 3 | 4 | 667.520 s |
++| 1 | Standalone CROWN + branching | 10 | 0 | 0 | 10 | 0 | 1200.134 s |
++| 2 | BC-IBP + branching | 5 | 3 | 1 | 1 | 0 | 78.865 s |
++| 2 | BC-IBP, then CROWN, then branching | 5 | 0 | 0 | 5 | 0 | 150.232 s |
++| 2 | Standalone CROWN + branching | 5 | 0 | 0 | 5 | 0 | 150.235 s |
++
++All 15 standalone rows have zero BC-IBP calls, zero directional-split calls,
++zero BC-IBP pruning and zero BC-IBP time. Standalone CROWN attempts 493
++certificate queries, including queries interrupted by the deadline, and
++supplies zero pruning certificates. It visits 44--50 nodes per budget-one
++case and four nodes per budget-two case. Every standalone search evaluates
++only the baseline through the canonical forward: the baseline-first DFS
++spends its time computing bounds along the unchanged prefix before reaching
++a distinct candidate input. Thus its lack of witnessed adversaries is
++inconclusive, not evidence of robustness. The combined method also supplies
++zero CROWN pruning certificates in this fresh comparison.
++
++The standalone interval initialization adds 420 intermediate-neuron
++lower/upper specifications per completed CROWN query on this architecture,
++followed by ten output specifications. The combined method instead reuses
++BC-IBP intervals and queries only the output specifications. Removing BC-IBP
++therefore changes both interval tightness and the amount of backward work;
++this standalone result does not isolate just the cost of the BC-IBP pruning
++predicate while holding its intermediate intervals fixed.
++
++A separate root diagnostic on sample 1731, budget 1, illustrates the
++resulting tightness loss. The baseline class is 3. BC-IBP proves the root:
++the target time is fixed at 3, lower-index competitors are fixed at 4, and
++higher-index competitors have lower time bounds of at least 3. Standalone
++CROWN instead returns [3,4] for every output and the constant lower
++difference -1 for every competing class. All input coefficients in these
++margin forms are zero. This identifies a loss of useful dependencies in
++the selected local time-grid planes with CROWN-generated intermediate boxes
++for this example. The separate diagnostic's BC-IBP reference computation is
++not used by its standalone CROWN query or any standalone benchmark search.
++
++Every completed budget-one result agrees with the freshly enumerated 8,510
++canonical inputs, and every reported search witness is replayed and checked
++for its L1 cost. The four saved budget-two DFS timeouts remain separate from
++fresh complete-enumeration evidence, as in the preceding comparison. The
++26 affine/search regression tests and static checks pass, including a
++standalone search with zero BC-IBP calls, exhaustive checks of its margin
++forms, and expiration of an internal CROWN deadline.
++
++Artifacts are under `results/if_affine_mnist_crown_only_20261127/`:
++
++- `summary.json`: all 45 rows, six aggregate rows, source/weight hashes,
++  per-case CPU assignment and hashes of the component reports.
++- `cases.csv`, `aggregate.csv`: per-search and aggregate comparison data.
++- `cases/d*_s*/summary.json`: the 15 component reports, each containing all
++  three methods on the same sample and CPU.
++- `root_diagnostic.json`: the standalone and BC-IBP root bounds for sample 1731.
++
++A sequential reproduction on one physical core can use a separate output
++folder; its execution timing should be reported separately from the pinned
++four-worker measurements above:
++
++```bash
++taskset -c 1 env PYTHONPATH=code OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
++python -m snnverify.experiments.audits.if_affine_mnist \
++  --methods bc_ibp bc_ibp_crown crown \
++  --output results/if_affine_mnist_three_methods_replay
++```
++
++To reproduce a component report, additionally pass its `--budgets` and
++`--sample-ids`, pin it to its recorded CPU, and use a new output folder. Each
++report records the intermediate-interval source separately for each method.
++
++### Float64 batched CROWN comparison (2026-11-27)
++
++The MNIST `TIME_GRID` path now constructs local planes for all neurons of a
++layer with NumPy float64 arrays. CROWN back-substitution processes a matrix of
++specifications: the 100/100/10 neuron lower and upper queries are six batch
++queries, followed by one batch of ten direct output differences. Contributions
++to each shared node are summed before selecting the next local lower or upper
++plane. Intermediate and local affine batches stay as arrays; scalar forms are
++materialized only when an audit inspects them. The obsolete rational time-grid
++implementation and its cache are removed. The distinct, fan-in-at-most-four
++`ORDER_CELLS` relaxation remains an explicit rational reference for the small
++order-cell audits; the MNIST runner never selects it or falls back to it.
++
++Float64 operations receive conservative absolute error corrections. Local
++arrival planes, voltage reductions, crossing planes, prefix sums, backward
++matrix products and final L1 support calculations all account for roundoff;
++coefficient errors are absorbed into outward corrections of the intercept using
++the nonnegative input-time box. Strict crossings also include the canonical
++float64 forward's voltage error. These corrections assume finite, nonoverflowing
++binary64 arithmetic and ordinary rounded BLAS operations. Arithmetic overflow
++raises an error rather than returning a certificate. This preserves a
++conservative numerical contract instead of simply casting the rational code to
++float64. Plane selection at the reference point can differ under conservative
++roundoff corrections; this experiment does not claim coefficient-wise identity
++with the previous rational implementation.
++
++All 45 searches are rerun on the same 15 sample/budget pairs, checkpoint hashes,
++5 time bins, threshold 100, directional budget splits, input DFS and 120 s /
++30 s per-case limits as the preceding three-method comparison. The four workers
++use the same physical cores 1, 3, 5 and 6 and the same sample/core assignment;
++each case runs its three methods sequentially with one BLAS/OMP thread. The
++float64 time-grid implementation has no cache carried between queries. BC-IBP
++is rerun as a control, with no numerical or search-policy changes. Times below
++sum per-search wall times, including timeouts; they are not parallel elapsed
++times. The largest timeout overrun is 0.105 s, from an in-flight BC-IBP call.
++
++| Budget | Method | Robust | Not robust | Timeout | Previous Fraction time | Float64 time |
++|---:|---|---:|---:|---:|---:|---:|
++| 1 | BC-IBP + branching | 7 | 3 | 0 | 22.562 s | 23.282 s |
++| 1 | BC-IBP, then CROWN, then branching | 7 | 3 | 0 | 667.520 s | 85.244 s |
++| 1 | Standalone CROWN + branching | 7 | 3 | 0 | 1200.134 s | 300.408 s |
++| 2 | BC-IBP + branching | 3 | 1 | 1 | 78.865 s | 80.096 s |
++| 2 | BC-IBP, then CROWN, then branching | 1 | 1 | 3 | 150.232 s | 136.900 s |
++| 2 | Standalone CROWN + branching | 0 | 1 | 4 | 150.235 s | 136.532 s |
++
++The outcome counts in the table describe the float64 rerun. In the previous
++Fraction comparison, the combined method had 6 robust / 1 not robust / 3
++timeouts at budget one, while standalone CROWN timed out on all ten. Both
++CROWN modes timed out on all five budget-two cases. Faster execution now lets
++standalone CROWN discharge all ten budget-one cases and replay an adversary
++at budget two. Thus the previous all-timeout standalone result was strongly
++influenced by implementation cost. It is not a general limitation of CROWN.
++
++BC-IBP remains fastest here. At budget one the combined method visits the
++same 4,858 nodes as BC-IBP and supplies zero additional CROWN prunes from
++3,105 CROWN calls. Its CROWN time is 49.925 s; collecting BC-IBP intervals over
++all directional splits also costs more than BC-IBP's failure-short-circuit
++path. Standalone CROWN visits 10,859 nodes and supplies 4,901 non-root prunes,
++but no root certificates. BC-IBP supplies four root certificates. At budget
++two the combined method still supplies zero CROWN prunes, while standalone
++CROWN supplies 1,280 non-root prunes before its four timeouts or its witnessed
++counterexample. The local time-grid relaxation and unchanged DFS therefore
++still have substantial costs despite removing rational arithmetic.
++
++A separate arithmetic/timing audit compares the frozen previous source and
++the float64 source on identical root domains for samples 1731, 3999 and 6252,
++with both standalone and BC-IBP-supplied intermediate intervals. It uses core
++2, three unprofiled repetitions per configuration and cold Fraction caches.
++All six comparisons have identical integer class-difference lower bounds and
++identical intermediate integer time boxes. Standalone median times change
++from 7.30--8.23 s to 0.029--0.031 s, a 237--274-fold reduction. With BC-IBP
++intervals the medians change from 0.68--1.41 s to 0.0155--0.0165 s, a
++44--86-fold reduction. These are matched single-query measurements, distinct
++from timeout-capped search totals. Profiling each float64 root query finds
++zero calls in `fractions.py`. In particular, sample 1731's standalone root
++still has output boxes [3,4] and integer competitor lower differences -1;
++faster arithmetic has not repaired that root's loose local planes.
++
++All 29 affine/search regression tests pass, including exact rational
++interpretation of stored float coefficients, signed three-layer matrix
++composition, cancellation, integer L1 support with fixed prefixes, subnormal
++and strict-threshold cases, and exhaustive canonical-forward checks of signed
++IF neurons and searched domains. Static checking passes for the verifier,
++search, dependent audit runners and tests. Fresh independent budget-one
++oracles again enumerate 8,510 canonical inputs; all 30 budget-one search
++verdicts agree with them. Every search witness is replayed with the canonical
++forward and checked against the total budget. Budget-two timeouts remain
++inconclusive; the saved historical timeout rows are not treated as exhaustive
++robustness evidence.
++
++Artifacts are under `results/if_affine_mnist_float64_20261127/`:
++
++- `summary.json`, `cases.csv`, `aggregate.csv`: all 45 searches, six aggregate
++  rows, fresh oracles, source/checkpoint hashes, CPU assignment and component
++  report hashes.
++- `comparison.csv`: matched old/new times and outcome counts.
++- `cases/d*_s*/summary.json`: the 15 component reports and their configuration.
++- `root_arithmetic_comparison.json`: six matched root comparisons, three
++  repetitions each, integer-bound agreement and Fraction-call profiles.
++- `fraction_reference_source.txt`: frozen previous experimental source, whose
++  SHA256 matches the previous three-method report; an offline audit artifact,
++  not a verification fallback.
++- `root_arithmetic_check.py`: reproduction of the root audit using that frozen
++  source and the canonical current verifier.
++
++A sequential replay, whose timing should be reported separately from the
++four-worker comparison, uses a new output folder:
++
++```bash
++taskset -c 1 env PYTHONPATH=code OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
++python -m snnverify.experiments.audits.if_affine_mnist \
++  --methods bc_ibp bc_ibp_crown crown \
++  --output results/if_affine_mnist_float64_replay
++```
++
++For a matched component, also pass `--budgets` and `--sample-ids` and use its
++recorded CPU. The root arithmetic audit can be rerun from the repository root
++with `PYTHONPATH=code OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python
++results/if_affine_mnist_float64_20261127/root_arithmetic_check.py`; it pins core
++2 and overwrites its diagnostic JSON.
++
++### Budget-three MNIST comparison (2026-11-27)
++
++The float64 experiment is extended to budget 3 on the same cumulative-IF
++784→100→100→10 checkpoint, 5 time bins, threshold 100, integer total-L1 threat
++set and input DFS. Samples are the five recorded budget-two test inputs:
++6252, 1731, 6340, 576 and 6363. Each method receives 30 s per sample, matching
++the budget-two limit. Four workers retain the previous sample/core assignment
++on physical cores 1, 3, 5 and 6, with one BLAS/OMP thread; all three methods
++run sequentially for each sample. All 15 searches are fresh. The verifier,
++BC-IBP and branch-search source hashes are identical to the preceding float64
++comparison, as are the checkpoint hashes. Only the experiment runner is
++extended for budget-three selection, aggregation and provenance.
++
++Budget 3 uses the budget-two report for sample IDs, baseline labels and the
++default timeout. Every budget-three historical oracle is explicitly UNKNOWN;
++no budget-two robustness verdict or witness is used to initialize the new
++search. The runner records `reference_budget: 2` separately from the tested
++budget. Existing budget-one/two cohort selection is unchanged, and aggregate
++results now include the requested budget rather than only budgets one and two.
++
++| Method | Robust | Not robust | Timeout | Nodes | CROWN prunes | Sum of search times |
++|---|---:|---:|---:|---:|---:|---:|
++| BC-IBP + branching | 0 | 1 | 4 | 21,984 | 0 | 128.420 s |
++| BC-IBP, then CROWN, then branching | 0 | 0 | 5 | 2,275 | 0 | 150.053 s |
++| Standalone CROWN + branching | 0 | 1 | 4 | 5,187 | 1,387 | 137.478 s |
++
++Times sum per-search wall times, including timeouts; they are not parallel
++elapsed times. The largest timeout overrun is 0.024 s. No method supplies a
++root certificate. Standalone CROWN's 1,387 prunes all occur below the root;
++its BC-IBP call count and BC-IBP time remain zero. The combined method attempts
++CROWN at all 2,275 visited nodes and obtains zero CROWN pruning certificates.
++Its time includes 107.336 s collecting BC-IBP intervals over all directional
++budget splits and 35.868 s in CROWN, which prevents it from reaching the
++counterexample found by the other methods within 30 s.
++
++| Sample | BC-IBP | BC-IBP then CROWN | Standalone CROWN |
++|---:|---|---|---|
++| 6252 | Not robust, 8.411 s | Timeout | Not robust, 17.476 s |
++| 1731 | Timeout | Timeout | Timeout |
++| 6340 | Timeout | Timeout | Timeout |
++| 576 | Timeout | Timeout | Timeout |
++| 6363 | Timeout | Timeout | Timeout |
++
++Both witnesses for sample 6252 change two input bins by one step each, for
++total L1 cost 2, and change the canonical decoded class from 6 to 4. Thus the
++witnessed attack already lies inside budget 2. Fresh independent replay of
++the saved baseline and witnesses confirms their classes, horizon constraints
++and costs. The other four samples remain unresolved at budget 3 under this
++30 s limit. The three samples certified by BC-IBP at budget 2 now time out;
++these timeouts do not establish an adversarial example or robustness at the
++larger budget.
++
++As an additional budget-three correctness check, all three methods are run
++on six small signed networks with one or three hidden layers. All 18 search
++verdicts agree with independent full enumeration of their 342 admissible
++inputs across the six networks, covering both robust and non-robust cases.
++This small-network evidence is kept separate from MNIST: no full budget-three
++MNIST enumeration is claimed. The runner and dependent verifier/search modules
++pass static checking; budget-one/two selection preservation, unknown oracle
++provenance at budget three and budget-three aggregation are also checked.
++
++Artifacts are under `results/if_affine_mnist_float64_d3_20261127/`:
++
++- `summary.json`, `cases.csv`, `aggregate.csv`: all 15 searches, three aggregate
++  rows, source/checkpoint/runner hashes, CPU assignment, component report
++  hashes and independently replayed witness costs.
++- `comparison.csv`: budget-two versus budget-three outcomes and times on the
++  same five samples.
++- `cases/d3_s*/summary.json`: all five component reports and their configuration.
++- `small_delta3_oracle_check.json`: the 18 signed-network checks against full
++  enumeration, separate from the MNIST comparison.
++
++A sequential replay uses a new output folder; its timing should be reported
++separately from the four-worker comparison:
++
++```bash
++taskset -c 1 env PYTHONPATH=code OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
++python -m snnverify.experiments.audits.if_affine_mnist \
++  --budgets 3 --sample-ids 6252 1731 6340 576 6363 \
++  --methods bc_ibp bc_ibp_crown crown --timeout 30 \
++  --output results/if_affine_mnist_float64_d3_replay
++```
++
++<!-- unlimited-if-d3:start -->
++### Unlimited budget-three MNIST follow-up (2026-11-27)
++
++The same 15 searches use `--no-timeout`: five samples, three methods,
++the same checkpoint, float64 relaxations, DFS and physical CPU assignment.
++`None` disables both the branch-search and internal CROWN deadlines;
++timeouts are JSON null. No oracle result or previous witness initializes a search.
++
++Completed searches: **11/15**. The four unfinished standalone searches were stopped for the user-requested direct IF LP replacement; completed results are preserved.
++
++The table covers completed searches only; the target is five cases per method.
++
++| Method | Completed | Robust | Not robust | CROWN prunes | Sum of completed times |
++|---|---:|---:|---:|---:|---:|
++| bc_ibp | 5/5 | 4 | 1 | 0 | 28975.535 s |
++| bc_ibp_crown | 5/5 | 4 | 1 | 0 | 89313.832 s |
++| crown | 1/5 | 0 | 1 | 2 | 17.572 s |
++
++Independent classification evidence for this specific time horizon is recorded below.
++It is separate from the measured methods and is never supplied to their searches.
++
++With three unit-delay weight layers and terminal bin 4, output times are 3 or 4.
++Time 3 depends only on input arrivals at 0, first-hidden spikes at 1 and second-hidden
++spikes at 2. Thus classification depends only on whether each input time is zero.
++Turning a baseline-zero input off costs one; turning a positive-time input on costs
++its baseline time. Enumerating all indicator flips with total minimum cost at most 3
++therefore covers every classification reachable in the original integer time domain.
++The original time domains contain about 100--113 million inputs per sample.
++
++The independent checker uses float64 batches with twice the canonical voltage roundoff
++guard to cover both dot implementations. Any threshold-ambiguous candidate is replayed
++with the full temporal forward, and every discovered adversary is replayed as well.
++The four robust cases had no ambiguous candidates. This check applies to the matched
++three-weight-layer, five-bin setting.
++
++| Sample | Independent verdict | Indicator configurations checked | Time |
++|---:|---|---:|---:|
++| 6252 | not_robust | 2048 / 158562 | 0.015 s |
++| 1731 | robust | 329564 / 329564 | 2.356 s |
++| 6340 | robust | 368929 / 368929 | 2.586 s |
++| 576 | robust | 352241 / 352241 | 2.407 s |
++| 6363 | robust | 212021 / 212021 | 1.543 s |
++
++The independent results are four robust cases and one verified cost-one adversary
++for sample 6252 (class 6 to 4). Their summed check time is 8.908 s, excluding data loading.
++The reduction agrees with 1,250 full temporal executions on ten small signed networks,
++reachable indicator sets at all 125 small input centers, and 500 additional MNIST
++temporal executions. Source/checkpoint hashes and witness replay are recorded separately.
++
++Artifacts: `results/if_affine_mnist_float64_d3_unlimited_20261127/` contains live
++`summary.json`, `cases.csv`, `aggregate.csv`, per-case reports/logs, `domain_sizes.json`,
++`earliest_output_oracle.py`, its result/validation JSON, and `collect_results.py`.
++The collector refreshes completed-search records and this section as each method ends.
++`active_searches` reports process elapsed times; individual search node counts are saved
++when that method finishes. Independent oracle evidence is not counted as a BC-IBP or CROWN result.
++
++Replay a component with the canonical runner's `--budgets 3 --sample-ids ID` and
++`--methods bc_ibp bc_ibp_crown crown --no-timeout`, using a new output folder and
++the recorded CPU. A sequential replay has a different timing protocol from the four-worker run.
++<!-- unlimited-if-d3:end -->
++
++#### Execution interruption and restart (2026-11-28)
++
++A status check found that the search workers and collector had exited; the
++available logs do not record their termination cause. The last saved collector
++update was 2026-11-27 10:44 UTC (19:44 KST). Four completed method results are
++preserved: all three methods found an adversary for sample 6252, and BC-IBP
++certified sample 6340 after 2,266.632 s and 297,540 nodes.
++
++At 2026-11-28 07:15 UTC (16:15 KST), the remaining eleven method searches were
++restarted in a detached tmux session, retaining the same source/checkpoint
++hashes, CPU assignment and unlimited time settings. Sample 6340 continues with
++the combined method; samples 1731, 576 and 6363 restart their incomplete BC-IBP
++searches. Completed methods are skipped. Incomplete branch frontiers were not
++saved and therefore restart from the root. Reported completed-method times
++exclude computation spent in interrupted attempts; they must not be interpreted
++as uninterrupted end-to-end compute totals.
++
++The dedicated tmux socket is `snn-if-d3-unlimited`, session `d3-unlimited`.
++Four search windows and a collector window were confirmed running after the
++launching command had exited. `execution_events.json` in the experiment folder
++records the interruption/restart and retained-result count. The live summary
++and automatically generated table above report completed results and current
++processes separately.
++
++
++
++
++#### Live dashboard (2026-11-28)
++
++The read-only dashboard is available at <http://127.0.0.1:8765/> in the
++Codex browser preview. It reads the canonical experiment summary every ten
++seconds and displays per-sample/method results, completed-run counts, queued
++work, process elapsed times and method aggregates. The collector continues
++to update the underlying summary about every thirty seconds. The dashboard
++marks unfinished states as unconfirmed if the summary is older than ninety
++seconds or a refresh fails; a completed experiment remains complete after the
++collector exits. Separate classification-oracle evidence is shown in its own
++expandable section and is not added to the measured methods' counts.
++
++The source files are `index.html` and `dashboard.ts` in the unlimited
++experiment directory; `dashboard.js` is generated from that TypeScript source.
++The preview server serves only that experiment directory, binds loopback,
++and runs in the `dashboard` window of the existing detached tmux session.
++`dashboard_connection.json` records the URL and refresh intervals. This view
++does not change or restart any verification search.
++
++
++<!-- direct-lp-if-d3:start -->
++### Direct IF firing-time LP comparison (2026-11-30)
++
++This run replaces the analytical time-grid neuron planes with LP planes of the
++direct integer IF firing-time function. The master LP maximizes its lower plane
++or minimizes its upper plane at the local box midpoint. Missing graph constraints
++are supplied by exact integer separation until no violating input exists. The
++graph retains signed weights, strict crossings, first-crossing history and the
++terminal clamp. A conservative canonical-float64 voltage band is used unless all
++dyadic sums are provably exact. Solver UNKNOWN/failure never supplies a certificate
++and never falls back to analytical time-grid planes.
++
++The checkpoint is 784→100→100→10 with five time bins and threshold 100; budget is
++3 on samples 6252, 1731, 6340, 576 and 6363. All three methods are rerun with no time
++limit, one BLAS/OMP thread and the same per-case physical CPU assignment. CROWN
++back-substitution remains float64 and begins with direct output differences.
++
++Completed searches: **5/15**. Unfinished searches continue without a time limit.
++
++The table counts finished searches; errors are not robustness certificates.
++
++| Method | Finished | Robust | Not robust | Errors | LP solves | Separation checks | Time |
++|---|---:|---:|---:|---:|---:|---:|---:|
++| bc_ibp | 4/5 | 3 | 1 | 0 | 0 | 0 | 24483.817 s |
++| bc_ibp_crown | 1/5 | 0 | 0 | 1 | 82 | 648 | 435.085 s |
++
++Artifacts: `results/if_affine_mnist_direct_lp_d3_20261130/`. The live summary and dashboard
++include per-neuron LP stage, generated constraints and separation statistics.
++The previous analytical experiment is preserved separately as the reference.
++Independent classification-oracle evidence is used only to check completed verdicts;
++it is never supplied to measured searches, their LP fits or their initial witnesses.
++<!-- direct-lp-if-d3:end -->
++
++### Direct LP implementation and validation
++
++The `direct_lp` option is owned by `IFDirectLPOptimizer` in
++`code/snnverify/verification/if_affine.py`. For each neuron it optimizes an
++unrestricted affine lower plane at the midpoint of the neuron's input box.
++Every input in that integer box supplies the constraint that the plane is no
++larger than the neuron's firing time. The upper plane is obtained by solving
++the same problem for the negative firing time. These are local midpoint
++objectives; they do not optimize all neuron slopes jointly for the final
++classification margin.
++
++The domain here is the actual integer time-bin domain of the MNIST IF model.
++This differs from the continuous order-cell closure used in the earlier small
++IF example. Neither the neuron LP nor its separation step is restricted to a
++sampled subset of the graph. Initial graph points seed a smaller master LP;
++an exact integer solver then finds any point where the candidate plane fails,
++and those points become additional LP constraints. A plane is accepted only
++when every output-time case is proved to have no violating input. Splitting
++by output time enforces both the current crossing and all earlier noncrossings,
++so inhibitory weights cannot erase a spike that has already occurred.
++
++HiGHS solves the master LP in float64. Candidate coefficients and intercepts
++are interpreted as exact dyadic rationals in the graph check. An outward
++intercept correction covers master-constraint roundoff. The firing graph
++also encloses the canonical float64 voltage calculation with its existing
++roundoff guard; the band is zero when all partial sums are provably exactly
++representable. Thus graph validity is checked exactly, while numerical
++optimality of the midpoint objective retains the LP solver's tolerance.
++No unproved LP output, solver UNKNOWN, or analytical time-grid fallback can
++be counted as a CROWN certificate.
++
++CROWN still back-substitutes output differences through batched float64
++matrices. One optimizer per method execution reuses only fully certified
++local planes with identical weights and normalized input boxes; the cache is
++bounded at 1,024 neurons. Exact BC-IBP constants are allowed in the hybrid,
++while standalone CROWN makes no BC-IBP calls. All three measured searches
++start fresh; the independent classification oracle checks finished verdicts
++only and supplies no constraints, witnesses or warm starts.
++
++Validation before the matched run: **42 tests passed**, including exhaustive
++signed small-neuron graph containment, agreement with fully enumerated graph
++LP midpoint optima, canonical floating-point threshold cases, shared-ancestor
++cancellation, all three branch methods, cache validity, and rejection of an
++external solver UNKNOWN. Static checking passed for the affected Python
++interfaces and the strict TypeScript dashboard. The live dashboard was checked
++against real LP progress, including mobile layout and JavaScript errors.
++
++The matched experiment stores an immutable package and checkpoint snapshot in
++`results/if_affine_mnist_direct_lp_d3_20261130/source/`, so queued sample 1731
++uses exactly the same numerical implementation as the already running cases.
++The previous analytical run stopped at 11 completed searches; its measurements
++and original numerical sources are preserved separately. No old measurements
++are reused as new direct-LP measurements. A persistent tmux session runs the
++new workers and collector without search or solver deadlines. The collector
++updates the table above as methods finish. Per-neuron LP solves, separation
++checks, generated constraints, certified-neuron counts and separate solver
++times appear in the live progress; counts in the completed-search table exclude
++work still in progress.
++
++<!-- linf-if-d3:start -->
++### MNIST IF comparison with an L-infinity radius of three (2026-11-30)
++
++This run replaces the analytical time-grid neuron planes with LP planes of the
++direct integer IF firing-time function. The master LP maximizes its lower plane
++or minimizes its upper plane at the local box midpoint. Missing graph constraints
++are supplied by exact integer separation until no violating input exists. The
++graph retains signed weights, strict crossings, first-crossing history and the
++terminal clamp. A conservative canonical-float64 voltage band is used unless all
++dyadic sums are provably exact. Solver UNKNOWN/failure never supplies a certificate
++and never falls back to analytical time-grid planes.
++
++The checkpoint is 784→100→100→10 with five time bins and threshold 100; coordinate radius is
++3 on samples 6252, 1731, 6340, 576 and 6363. All three methods are rerun with no time
++limit and one BLAS/OMP thread; each sample/method has its own assigned CPU. CROWN
++back-substitution remains float64 and begins with direct output differences.
++
++Completed searches: **1/15**. Unfinished searches continue without a time limit.
++
++The table counts finished searches; errors are not robustness certificates.
++
++| Method | Finished | Robust | Not robust | Errors | LP solves | Separation checks | Time |
++|---|---:|---:|---:|---:|---:|---:|---:|
++| ibp | 1/5 | 0 | 1 | 0 | 0 | 0 | 4.150 s |
++
++Artifacts: `results/if_affine_mnist_direct_lp_linf3_ipm_20261130/`. The live summary and dashboard
++include per-neuron LP stage, generated constraints and separation statistics.
++The preceding L1 experiment is preserved separately; its verdicts do not transfer.
++
++The input domain is the integer box with independent coordinate radius 3, clipped
++to bins 0 through 4. Its interval methods are IBP and IBP followed by CROWN;
++there is no shared-budget allocation, directional split or knapsack. Standalone
++CROWN uses no IBP intervals. All 15 searches are independent workers, so a slow
++neuron LP does not prevent another method or sample from starting. The L1
++classification oracle does not apply to this larger domain and is not used.
++<!-- linf-if-d3:end -->
++
++### L-infinity witness results and the five-bin horizon
++
++All five matched MNIST cases are **not robust at L-infinity radius 1**, and
++therefore also not robust at radius 3. The independent witness check sets each
++input time to `min(4, original_time + 1)` and replays the canonical temporal
++forward. It does not initialize any measured search or replace its result.
++
++| Sample | Original prediction | Prediction after the radius-one delay | Output times |
++|---:|---:|---:|---|
++| 6252 | 6 | 0 | All ten are 4 |
++| 1731 | 3 | 0 | All ten are 4 |
++| 6340 | 2 | 0 | All ten are 4 |
++| 576 | 3 | 0 | All ten are 4 |
++| 6363 | 7 | 0 | All ten are 4 |
++
++This follows from the current horizon and model semantics: every delayed input
++arrives at time 1 or later. Three unit-delay weight layers cannot produce an
++output spike before time 4. The terminal clamp is also 4, so all output times
++are 4, and the canonical argmin tie-break selects class 0. This explains the
++failure in the present 784→100→100→10, five-bin setting; it is not an empirical
++claim about IF networks with arbitrary horizons.
++
++The same check also replayed coordinate radius 3 directly, with the same five
++prediction changes. Exact witness arrays, their L1 and L-infinity distances,
++checkpoint hashes, and all output times are saved in
++`results/if_affine_mnist_direct_lp_linf3_20261130/uniform_delay_witnesses.json`.
++The adjacent `uniform_delay_check.py` replays them using the frozen package.
++These are direct counterexamples, not CROWN certificates or measured-method
++completions. The dashboard displays them in a separate panel.
++
++Implementation: `IFTimeDomain` now represents L1 or L-infinity domains through
++an explicit norm enum. Fixing a coordinate does not consume another
++coordinate's L-infinity radius. Linear support uses the clipped box endpoints.
++The L-infinity interval methods are named `ibp` and `ibp_crown`; they perform
++no directional budget splits or knapsack calls. Their first layer and the
++existing budget-coupled first layer share the same later-layer IF interval
++propagation. CROWN still fits direct IF planes by LP, checks them by exact
++integer separation and back-substitutes output differences. Standalone CROWN
++uses neither IBP nor BC-IBP intervals.
++
++Validation: 50 tests passed across the L-infinity, direct-LP and existing IF
++affine suites. New tests exhaustively check clipped-domain linear support,
++fixed prefixes, signed deep interval containment, all three L-infinity branch
++methods against canonical enumeration, and backward margin bounds. Static
++checking covers the changed Python interfaces, and the dashboard compiles
++with strict TypeScript.
++
++The measured searches remain a separate 15-worker experiment, with one CPU
++per sample/method, one BLAS/OMP thread, identical branching and no deadlines.
++Initial sample 6252 IBP found its own counterexample in 4.147 seconds and 608
++nodes, at L-infinity distance 1 and L1 distance 2. HiGHS failures in the CROWN
++methods are recorded as errors, not as robustness or counterexample results.
++Temporary 60-second solver probes did not establish a completed replacement
++bound; the measured numerical implementation and solver were retained.
++The preceding L1 experiment runs from its own frozen package. Source/checkpoint
++snapshots and worker commands make both protocols reproducible.
++
++### Reproduced LP solver failures and the interior-point change (2026-11-30)
++
++The repeated CROWN errors occurred while constructing the first nonconstant
++neuron's local IF planes, before backward CROWN could run. Two actual failing
++master LPs were captured without replacing the solver, the graph, or the fitter.
++Both are first-layer, first-neuron lower planes for the L-infinity radius-three
++experiment. Their arrays are saved in
++`results/if_affine_lp_diagnosis_20261130/` and copied into regression fixtures.
++
++| Sample | Master iteration | Constraints | Variables | Default/simplex | Interior-point | Midpoint optimum |
++|---:|---:|---:|---:|---|---|---:|
++| 576 | 22 | 251 | 785 | UNKNOWN, about 0.45 s | Optimal, about 0.70 s | 1.5 |
++| 1731 | 59 | 547 | 785 | UNKNOWN, about 5.92 s | Optimal, about 4.13 s | 1.5 |
++
++Each solver comparison uses identical arrays, not a new graph fit with different
++cuts. HiGHS 1.12.0's default solver logs show the EKK dual simplex path. Explicit
++`highs-ds` reproduces the same failure. Turning presolve off does not fix it.
++Explicit `highs-ipm` succeeds with presolve on or off. SciPy 1.17.1 reports the
++failed native status 15 as status 4, with model status UNKNOWN and primal status
++Infeasible; this is not a mathematical infeasibility certificate.
++
++The constant lower plane zero satisfies every stored constraint strictly, with
++at least one unit of slack. Thus the failure cannot mean the local IF bounds do
++not exist. Matrix entries have magnitude at most 2 and the right-hand sides are
++between 1 and 4. The numerical ranks are 208 and 501 respectively; many equivalent
++coefficient directions remain unconstrained. This degeneracy is a plausible
++trigger for the native simplex failure. The observations isolate the failing
++algorithm but do not identify a particular internal pivot or library defect.
++
++The canonical `IFDirectLPOptimizer` now uses `highs-ipm` for all direct-IF master
++LPs. The mathematical LP, midpoint objective, free slopes, conservative intercept
++correction and exact graph separation are unchanged. This is not a replacement
++by analytical time-grid planes. A successful master LP is still only a candidate;
++it must pass separation before the neuron can be certified.
++
++Failures now have an explicit observation hook. The MNIST runner saves the actual
++objective, matrix and right-hand side under `lp_failures/`, together with solver
++status, sample, method, layer, neuron, side, iteration and source hashes. A failed
++solver never supplies a certificate. Captured-problem regression tests exercise
++the production master solver directly; separate exhaustive graph tests cover
++soundness and optimality of completed local fits.
++
++Artifacts include `reproduce.py`, `analyze.py`, per-sample `failed_lp.npz`, solver
++comparisons, the native simplex log and a hash-verified archive of the pre-fix
++source. The L-infinity comparison has restarted as 15 fresh interior-point
++searches in `results/if_affine_mnist_direct_lp_linf3_ipm_20261130/`, using the same
++15 CPU assignments and no deadlines. The previous attempt's nine finished
++records are retained separately, including its errors. The earlier L1 searches
++continue from their own immutable packages. Validation passed 53 tests and
++static checking of the affected Python interfaces. Solving the captured master
++problems does not establish completion of the full MNIST CROWN search or all
++of a neuron's subsequent constraint-generation iterations.
++
+ ## Model-quality and scope caveats
+ 
+ Historical IF checkpoint quality limits what the computational scaling rows can establish.
+@@ -179,7 +1164,7 @@ valid, but their negative verdicts and aggregate rates must not be cited.
+ 
+ ## Source artifacts
+ 
+-The paper draft and final test-split reruns are the authoritative human-readable and machine-readable sources for this ledger.
++The paper draft and final test-split reruns are the sources for the historical benchmark rows. The synthetic CROWN audit links its own machine-readable reports in its reproduction section above.
+ 
+ - Main IF tables: `paper/main.tex`, Tables `scaling`, `ablation`, `main-results`, `cleb`, `every`, and `per-sample`
+ - Reviewer report: `reports/openreview_experiment_report.md`
+diff --git a/lat.md/results.md b/lat.md/results.md
+index 3248b5c..c647ff0 100644
+--- a/lat.md/results.md
++++ b/lat.md/results.md
+@@ -240,7 +240,103 @@ outcome. Their timeout-dominated medians are not evidence of comparative
+ speed. The full aggregation is in
+ `results/lif_paper_provisional_h200/repeated_summary.json`.
+ 
+-## Coverage gaps
++## Time-resolution study (2026-11-26)
++
++This study reuses the frozen MNIST h200 checkpoint and all ten original width
++samples. The network has two weight layers, 784--200--10. Input levels,
++input-time shift step, decoder and perturbation semantics are unchanged.
++Only the bound's continuous time-cell width changes. Results remain
++provisional pending the analytical and numerical soundness audit.
++
++| Time-cell width | Root certificates, $\Delta=1$ | Mean hidden decoder-time interval width | Mean output decoder-time interval width |
++|---:|---:|---:|---:|
++| 0.05 | 0/10 | 2.198775 | 9.850000 |
++| 0.02 | 0/10 | 0.810018 | 4.647881 |
++| 0.01 | 3/10 | 0.534030 | 2.110500 |
++| 0.005 | 7/10 | 0.426175 | 1.719450 |
++
++The means pool all neurons across samples and clip both endpoints to the
++inference deadline before subtraction, so possible silence contributes to
++the width. At 0.005, the pooled median widths are 0.035 (hidden) and 0.4675
++(output), and the output-to-hidden mean-width ratio is 4.03. Output neurons
++with possible silence fall from 100% at width 0.05 to 16% at width 0.005.
++Guaranteed-spike widths and silence counts are exported separately.
++
++All ten new $\Delta=1$ LIF-CLEB enumerations completed and returned robust.
++Every recorded $\Delta=1$ decoder-time interval contained its corresponding
++exhaustive range at all four resolutions and both coupling settings; the
++observed containment violation count is zero. These are regression checks,
++not completion of the floating-point soundness proof.
++
++| Layer | Exact mean decoder-time width | Bound mean at cell width 0.005 | Bound/exact mean-width ratio |
++|---|---:|---:|---:|
++| Hidden | 0.332135 | 0.426175 | 1.28 |
++| Output | 0.577073 | 1.719450 | 2.98 |
++
++The actual finite-domain widths also increase between layers, but the
++abstraction adds further excess width, especially at the output. Three robust
++samples remain uncertified at the root. At $\Delta=2$, only one of the ten
++root bounds certifies at 0.005; none certifies at the coarser resolutions.
++
++At width 0.005 and $\Delta=1$, the temporal voltage statistics show that the
++output enclosure remains broad after the first-layer enclosure decays:
++
++| Continuous-time bin | Mean hidden voltage width | Mean output voltage width | Output/hidden ratio |
++|---|---:|---:|---:|
++| 0.35--0.45 | 1.649863 | 3.545523 | 2.15 |
++| 4.05--4.15 | 1.011575 | 4.641883 | 4.59 |
++| 8.05--8.15 | 0.077564 | 2.751702 | 35.48 |
++| 9.95--10.00 | 0.016140 | 2.601554 | 161.18 |
++
++The ratios grow late because the hidden enclosure contracts faster, not
++because the output width increases throughout time. At the last bin, mean
++output point-voltage width is still 2.600067, almost the cell width 2.601554.
++Thus this late residual is not mainly the width of the output time cell.
++One relevant implementation choice is that `possible_latest` remains the
++layer tail cap whenever a spike is possible; downstream intervals then
++retain uncertainty up to that cap. This observation identifies a further
++tightness question without changing the abstraction during this study.
++
++The $\Delta=0$ control yields 0/10, 2/10, 10/10 and 10/10 root certificates
++at the same four resolutions. This demonstrates that the historical failure
++also contains time-cell enclosure error even when the input is fixed.
++
++`python -m snnverify.experiments.lif_resolution` replays the 562 saved rows
++at width 0.005, retaining checkpoint hashes, sample IDs and perturbation
++budgets. The original 300-second nominal limit and two-consecutive-timeout
++skip rule remain, with an experiment timer added to prevent the historical
++coarse timeout overrun. Timings under concurrent CPU execution are auxiliary,
++not replacements for the single-process paper timing table.
++The replay uses 16 CPU workers and exact-forward batch size 32; the historical
++driver default was 256. This reduces memory pressure without changing the
++finite perturbation set. It is another reason not to interpret cross-run
++timing differences as a speedup from resolution alone. The earlier 24-worker
++attempt is retained under `attempts/workers24/`, outside the reported replay.
++
++The layer/time diagnostic comprises 200 root-bound calls: ten samples, four
++resolutions, budgets 0/1/2, and coupled/uncoupled bounds (only coupled for
++budget zero). Existing LIF-CLEB supplies complete budget-one oracles. Voltage
++observations retain the actual final cells, point bounds at their right
++endpoints, and spike-time bounds without altering the certificate.
++
++Artifacts are under `results/lif_resolution_20261126/`:
++
++- `run.json`: run state, expected counts, settings and CPU allocation.
++- `summary.json`, `report.html`: consolidated statistics and figure index.
++- `certificates.csv`, `layers.csv`: per-case certificates and layer widths.
++- `time.csv`, `time_summary.csv`: voltage widths by physical time, including
++  ratios between successive layers when the preceding width is nonzero.
++- `diagnostics/*.npz`: voltage-cell and spike-time bounds.
++- `oracle/*.json`: finite-domain layer extrema and enumeration completeness.
++- PNG/PDF figures: layer widths, root certificates and voltage width by time.
++
++Temporal means weight each final cell by its overlap with a 0.1-unit physical
++time bin. Temporal p90 pools overlapping cells and neurons without duration
++weighting. Exact-width ratios exclude zero-width oracle intervals. Oracle
++containment checks use completed enumerations only. Final execution and audit
++counts are recorded in `run.json` and `summary.json`.
++
++## Coverage gaps (historical matrix)
+ 
+ Seven of thirteen unique architecture keys required by the planned matrix lack eligible checkpoints.
+ 
+diff --git a/lat.md/verification.md b/lat.md/verification.md
+index 754f583..344e149 100644
+--- a/lat.md/verification.md
++++ b/lat.md/verification.md
+@@ -100,12 +100,28 @@ do not replace the proof.
+ 
+ ## Current tightness limitation
+ 
+-The present downstream interval abstraction is sound in intent but empirically vacuous because it forgets shared-input correlations after the first layer.
+-
+-On a robust MNIST h200 sample with exact target-to-competitor gap about 1.80,
+-the root output intervals still became $[0.15,10]$ for every class. The bound
+-therefore pruned nothing and BnB fell back to enumeration. Current aggregate
+-root-proof and prune counts are both zero; see [[results#Verification results]].
+-
+-A paper efficiency claim requires a correlation-preserving downstream margin
+-bound and nonzero pruning on held-out jobs.
++The downstream interval abstraction discards shared-input correlations, but
++the controlled resolution study also identifies time-cell enclosure as a
++substantial source of looseness. These effects must be measured separately.
++
++The historical MNIST h200 experiments used time-cell width 0.05 and recorded
++zero root proofs and bound prunes. On the same ten samples, the 2026-11-26
++study obtains 0, 0, 3 and 7 root certificates for $\Delta=1$ at cell widths
++0.05, 0.02, 0.01 and 0.005, respectively. Even at $\Delta=0$, width 0.05
++certifies none of the ten fixed inputs, while width 0.01 certifies all ten.
++Thus failure at the historical resolution cannot be attributed solely to
++the loss of shared-input correlations.
++
++At width 0.005 and $\Delta=1$, mean decoder-time interval width is 0.426175
++in the hidden layer and 1.71945 in the output layer. These means pool all
++neurons across the ten samples and clip endpoints to the deadline, including
++possible silence. The output mean remains about 4.03 times the hidden mean;
++16% of output neurons still permit silence in the abstraction. The three
++remaining uncertified samples require further diagnosis rather than an
++assumption that finer cells alone will suffice.
++
++Per-layer and per-time voltage observations use the existing bound computation
++without changing its inputs or certificate. Artifacts are in
++`results/lif_resolution_20261126/`; see [[results#Time-resolution study (2026-11-26)]].
++A paper efficiency claim still requires valid timing measurements, oracle
++checks and completion of the numerical soundness obligations above.
+diff --git a/pyproject.toml b/pyproject.toml
+index 2964b80..6f929e5 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -9,6 +9,7 @@ description = "Formal robustness verification for IF and continuous-time LIF TTF
+ requires-python = ">=3.11"
+ 
+ [project.optional-dependencies]
++if-affine = ["scipy>=1.11", "z3-solver>=4.8.16"]
+ ettfs = ["torch>=2.3", "torchvision>=0.18", "numpy", "python-mnist", "tqdm"]
+ ettfs-reference = ["spikingjelly @ git+https://github.com/fangwei123456/spikingjelly.git@95676af14965e3cd765e55d931db87a737205b5d"]
+ 
+@@ -40,6 +41,11 @@ files = [
+     "code/snnverify/training/ettfs_suite.py", "code/snnverify/experiments/ettfs.py",
+     "code/snnverify/experiments/ettfs_results.py",
+     "code/snnverify/verification/ettfs_bounds.py", "code/snnverify/verification/ettfs_bnb.py",
++    "code/snnverify/verification/if_affine.py",
++    "code/snnverify/verification/if_bnb.py",
++    "code/snnverify/experiments/audits/if_affine.py",
++    "code/snnverify/experiments/audits/if_affine_profile.py",
++    "code/snnverify/experiments/audits/if_affine_mnist.py",
+ ]
+ follow_imports = "skip"
+ check_untyped_defs = true

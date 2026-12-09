@@ -1,0 +1,1011 @@
+.............................FFFFFFFFFFF..FF......FF.                    [100%]
+=================================== FAILURES ===================================
+________ test_cut_lp_matches_fully_enumerated_firing_graph_lp[weights0] ________
+
+weights = (200.0, -200.0)
+
+    @pytest.mark.parametrize("weights", [
+        (200., -200.), (200., -50.), (100.,), (150., 150., -150.),
+        (-150., 250., -100.), (0., 0., 0.), (50., 50., 100.),
+    ])
+    def test_cut_lp_matches_fully_enumerated_firing_graph_lp(weights: tuple[float, ...]) -> None:
+        points = tuple(product(range(5), repeat=len(weights)))
+        targets = np.asarray([neuron_time(weights, point) for point in points])
+        x = np.asarray(points, dtype=float)
+        midpoint = np.full(len(weights), 2.)
+        rows = np.column_stack((x - midpoint, np.ones(len(x))))
+        objective = np.zeros(len(weights) + 1)
+        objective[-1] = -1.
+        optimizer = IFDirectLPOptimizer()
+>       bounds = optimizer.fit(weights, (0,) * len(weights), (4,) * len(weights), threshold=100., terminal=4)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+code/tests/test_if_direct_lp.py:46: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+code/snnverify/verification/if_affine.py:557: in fit
+    lower_form, n_low = self._fit_side(graph, 1, layer, neuron)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+code/snnverify/verification/if_affine.py:617: in _fit_side
+    solution = self._solve_master_lp(objective, rows, targets, layer=layer, neuron=neuron,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <snnverify.verification.if_affine.IFDirectLPOptimizer object at 0x7ffa91756dd0>
+objective = array([ 0.,  0., -1.])
+rows = array([[-2., -2.,  1.],
+       [ 2.,  2.,  1.],
+       [ 0.,  0.,  1.],
+       [-2.,  2.,  1.],
+       [ 2., -2.,  1.],
+       [-2.,  0.,  1.],
+       [ 2.,  0.,  1.],
+       [ 0., -2.,  1.],
+       [ 0.,  2.,  1.]])
+targets = array([4., 4., 4., 1., 4., 1., 4., 4., 3.]), layer = 0, neuron = 0
+side = <AffineBoundSide.LOWER: 'lower'>, iteration = 1
+
+    def _solve_master_lp(
+        self, objective: np.ndarray, rows: np.ndarray, targets: np.ndarray, *,
+        layer: int, neuron: int, side: AffineBoundSide, iteration: int,
+    ) -> np.ndarray:
+        """Solve one midpoint LP; keep failures observable and never certify them."""
+        options: dict[str, float | int] = {"threads": 1}
+        if self.deadline is not None:
+            options["time_limit"] = max(1e-4, self.deadline - time.perf_counter())
+        started = time.perf_counter()
+        # SciPy forwards this native HiGHS option but warns because its
+        # Python option registry does not list it. Keep every LP single-threaded.
+        with warnings.catch_warnings():
+            warnings.filterwarnings("ignore", message="Unrecognized options detected:.*threads.*", category=OptimizeWarning)
+            fitted = linprog(objective, A_ub=rows, b_ub=targets,
+                             bounds=[(None, None)] * len(objective), method="highs-ipm", options=options)
+        self.statistics.lp_seconds += time.perf_counter() - started
+        self.statistics.lp_solves += 1
+        _check_deadline(self.deadline)
+        if not fitted.success:
+            if self.on_failure is not None:
+                self.on_failure(IFLPFailure(layer, neuron, side, iteration, int(fitted.status),
+                                            str(fitted.message), objective.copy(), rows.copy(), targets.copy()))
+            if self.deadline is not None and fitted.status == 1:
+                raise IFAffineTimeout("direct IF master LP deadline exceeded")
+>           raise IFAffineLPError(f"direct IF master LP failed: {fitted.message}")
+E           snnverify.verification.if_affine.IFAffineLPError: direct IF master LP failed: (HiGHS Status 0: Not Set)
+
+code/snnverify/verification/if_affine.py:592: IFAffineLPError
+________ test_cut_lp_matches_fully_enumerated_firing_graph_lp[weights1] ________
+
+weights = (200.0, -50.0)
+
+    @pytest.mark.parametrize("weights", [
+        (200., -200.), (200., -50.), (100.,), (150., 150., -150.),
+        (-150., 250., -100.), (0., 0., 0.), (50., 50., 100.),
+    ])
+    def test_cut_lp_matches_fully_enumerated_firing_graph_lp(weights: tuple[float, ...]) -> None:
+        points = tuple(product(range(5), repeat=len(weights)))
+        targets = np.asarray([neuron_time(weights, point) for point in points])
+        x = np.asarray(points, dtype=float)
+        midpoint = np.full(len(weights), 2.)
+        rows = np.column_stack((x - midpoint, np.ones(len(x))))
+        objective = np.zeros(len(weights) + 1)
+        objective[-1] = -1.
+        optimizer = IFDirectLPOptimizer()
+>       bounds = optimizer.fit(weights, (0,) * len(weights), (4,) * len(weights), threshold=100., terminal=4)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+code/tests/test_if_direct_lp.py:46: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+code/snnverify/verification/if_affine.py:557: in fit
+    lower_form, n_low = self._fit_side(graph, 1, layer, neuron)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+code/snnverify/verification/if_affine.py:617: in _fit_side
+    solution = self._solve_master_lp(objective, rows, targets, layer=layer, neuron=neuron,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <snnverify.verification.if_affine.IFDirectLPOptimizer object at 0x7ffa91792d10>
+objective = array([ 0.,  0., -1.])
+rows = array([[-2., -2.,  1.],
+       [ 2.,  2.,  1.],
+       [ 0.,  0.,  1.],
+       [-2.,  2.,  1.],
+       [ 2., -2.,  1.],
+       [-2.,  0.,  1.],
+       [ 2.,  0.,  1.],
+       [ 0., -2.,  1.],
+       [ 0.,  2.,  1.]])
+targets = array([1., 4., 3., 1., 4., 1., 4., 3., 3.]), layer = 0, neuron = 0
+side = <AffineBoundSide.LOWER: 'lower'>, iteration = 1
+
+    def _solve_master_lp(
+        self, objective: np.ndarray, rows: np.ndarray, targets: np.ndarray, *,
+        layer: int, neuron: int, side: AffineBoundSide, iteration: int,
+    ) -> np.ndarray:
+        """Solve one midpoint LP; keep failures observable and never certify them."""
+        options: dict[str, float | int] = {"threads": 1}
+        if self.deadline is not None:
+            options["time_limit"] = max(1e-4, self.deadline - time.perf_counter())
+        started = time.perf_counter()
+        # SciPy forwards this native HiGHS option but warns because its
+        # Python option registry does not list it. Keep every LP single-threaded.
+        with warnings.catch_warnings():
+            warnings.filterwarnings("ignore", message="Unrecognized options detected:.*threads.*", category=OptimizeWarning)
+            fitted = linprog(objective, A_ub=rows, b_ub=targets,
+                             bounds=[(None, None)] * len(objective), method="highs-ipm", options=options)
+        self.statistics.lp_seconds += time.perf_counter() - started
+        self.statistics.lp_solves += 1
+        _check_deadline(self.deadline)
+        if not fitted.success:
+            if self.on_failure is not None:
+                self.on_failure(IFLPFailure(layer, neuron, side, iteration, int(fitted.status),
+                                            str(fitted.message), objective.copy(), rows.copy(), targets.copy()))
+            if self.deadline is not None and fitted.status == 1:
+                raise IFAffineTimeout("direct IF master LP deadline exceeded")
+>           raise IFAffineLPError(f"direct IF master LP failed: {fitted.message}")
+E           snnverify.verification.if_affine.IFAffineLPError: direct IF master LP failed: (HiGHS Status 0: Not Set)
+
+code/snnverify/verification/if_affine.py:592: IFAffineLPError
+________ test_cut_lp_matches_fully_enumerated_firing_graph_lp[weights2] ________
+
+weights = (100.0,)
+
+    @pytest.mark.parametrize("weights", [
+        (200., -200.), (200., -50.), (100.,), (150., 150., -150.),
+        (-150., 250., -100.), (0., 0., 0.), (50., 50., 100.),
+    ])
+    def test_cut_lp_matches_fully_enumerated_firing_graph_lp(weights: tuple[float, ...]) -> None:
+        points = tuple(product(range(5), repeat=len(weights)))
+        targets = np.asarray([neuron_time(weights, point) for point in points])
+        x = np.asarray(points, dtype=float)
+        midpoint = np.full(len(weights), 2.)
+        rows = np.column_stack((x - midpoint, np.ones(len(x))))
+        objective = np.zeros(len(weights) + 1)
+        objective[-1] = -1.
+        optimizer = IFDirectLPOptimizer()
+>       bounds = optimizer.fit(weights, (0,) * len(weights), (4,) * len(weights), threshold=100., terminal=4)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+code/tests/test_if_direct_lp.py:46: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+code/snnverify/verification/if_affine.py:557: in fit
+    lower_form, n_low = self._fit_side(graph, 1, layer, neuron)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+code/snnverify/verification/if_affine.py:617: in _fit_side
+    solution = self._solve_master_lp(objective, rows, targets, layer=layer, neuron=neuron,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <snnverify.verification.if_affine.IFDirectLPOptimizer object at 0x7ffa91729e10>
+objective = array([ 0., -1.])
+rows = array([[-2.,  1.],
+       [ 2.,  1.],
+       [ 0.,  1.]])
+targets = array([4., 4., 4.]), layer = 0, neuron = 0
+side = <AffineBoundSide.LOWER: 'lower'>, iteration = 1
+
+    def _solve_master_lp(
+        self, objective: np.ndarray, rows: np.ndarray, targets: np.ndarray, *,
+        layer: int, neuron: int, side: AffineBoundSide, iteration: int,
+    ) -> np.ndarray:
+        """Solve one midpoint LP; keep failures observable and never certify them."""
+        options: dict[str, float | int] = {"threads": 1}
+        if self.deadline is not None:
+            options["time_limit"] = max(1e-4, self.deadline - time.perf_counter())
+        started = time.perf_counter()
+        # SciPy forwards this native HiGHS option but warns because its
+        # Python option registry does not list it. Keep every LP single-threaded.
+        with warnings.catch_warnings():
+            warnings.filterwarnings("ignore", message="Unrecognized options detected:.*threads.*", category=OptimizeWarning)
+            fitted = linprog(objective, A_ub=rows, b_ub=targets,
+                             bounds=[(None, None)] * len(objective), method="highs-ipm", options=options)
+        self.statistics.lp_seconds += time.perf_counter() - started
+        self.statistics.lp_solves += 1
+        _check_deadline(self.deadline)
+        if not fitted.success:
+            if self.on_failure is not None:
+                self.on_failure(IFLPFailure(layer, neuron, side, iteration, int(fitted.status),
+                                            str(fitted.message), objective.copy(), rows.copy(), targets.copy()))
+            if self.deadline is not None and fitted.status == 1:
+                raise IFAffineTimeout("direct IF master LP deadline exceeded")
+>           raise IFAffineLPError(f"direct IF master LP failed: {fitted.message}")
+E           snnverify.verification.if_affine.IFAffineLPError: direct IF master LP failed: (HiGHS Status 0: Not Set)
+
+code/snnverify/verification/if_affine.py:592: IFAffineLPError
+________ test_cut_lp_matches_fully_enumerated_firing_graph_lp[weights3] ________
+
+weights = (150.0, 150.0, -150.0)
+
+    @pytest.mark.parametrize("weights", [
+        (200., -200.), (200., -50.), (100.,), (150., 150., -150.),
+        (-150., 250., -100.), (0., 0., 0.), (50., 50., 100.),
+    ])
+    def test_cut_lp_matches_fully_enumerated_firing_graph_lp(weights: tuple[float, ...]) -> None:
+        points = tuple(product(range(5), repeat=len(weights)))
+        targets = np.asarray([neuron_time(weights, point) for point in points])
+        x = np.asarray(points, dtype=float)
+        midpoint = np.full(len(weights), 2.)
+        rows = np.column_stack((x - midpoint, np.ones(len(x))))
+        objective = np.zeros(len(weights) + 1)
+        objective[-1] = -1.
+        optimizer = IFDirectLPOptimizer()
+>       bounds = optimizer.fit(weights, (0,) * len(weights), (4,) * len(weights), threshold=100., terminal=4)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+code/tests/test_if_direct_lp.py:46: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+code/snnverify/verification/if_affine.py:557: in fit
+    lower_form, n_low = self._fit_side(graph, 1, layer, neuron)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+code/snnverify/verification/if_affine.py:617: in _fit_side
+    solution = self._solve_master_lp(objective, rows, targets, layer=layer, neuron=neuron,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <snnverify.verification.if_affine.IFDirectLPOptimizer object at 0x7ffa9179a8d0>
+objective = array([ 0.,  0.,  0., -1.])
+rows = array([[-2., -2., -2.,  1.],
+       [ 2.,  2.,  2.,  1.],
+       [ 0.,  0.,  0.,  1.],
+       [-2.,  2., -2.,  1.],
+  ...],
+       [ 0., -2.,  0.,  1.],
+       [ 0.,  2.,  0.,  1.],
+       [ 0.,  0., -2.,  1.],
+       [ 0.,  0.,  2.,  1.]])
+targets = array([1., 4., 3., 4., 1., 1., 4., 1., 4., 1., 4., 3., 3.]), layer = 0
+neuron = 0, side = <AffineBoundSide.LOWER: 'lower'>, iteration = 1
+
+    def _solve_master_lp(
+        self, objective: np.ndarray, rows: np.ndarray, targets: np.ndarray, *,
+        layer: int, neuron: int, side: AffineBoundSide, iteration: int,
+    ) -> np.ndarray:
+        """Solve one midpoint LP; keep failures observable and never certify them."""
+        options: dict[str, float | int] = {"threads": 1}
+        if self.deadline is not None:
+            options["time_limit"] = max(1e-4, self.deadline - time.perf_counter())
+        started = time.perf_counter()
+        # SciPy forwards this native HiGHS option but warns because its
+        # Python option registry does not list it. Keep every LP single-threaded.
+        with warnings.catch_warnings():
+            warnings.filterwarnings("ignore", message="Unrecognized options detected:.*threads.*", category=OptimizeWarning)
+            fitted = linprog(objective, A_ub=rows, b_ub=targets,
+                             bounds=[(None, None)] * len(objective), method="highs-ipm", options=options)
+        self.statistics.lp_seconds += time.perf_counter() - started
+        self.statistics.lp_solves += 1
+        _check_deadline(self.deadline)
+        if not fitted.success:
+            if self.on_failure is not None:
+                self.on_failure(IFLPFailure(layer, neuron, side, iteration, int(fitted.status),
+                                            str(fitted.message), objective.copy(), rows.copy(), targets.copy()))
+            if self.deadline is not None and fitted.status == 1:
+                raise IFAffineTimeout("direct IF master LP deadline exceeded")
+>           raise IFAffineLPError(f"direct IF master LP failed: {fitted.message}")
+E           snnverify.verification.if_affine.IFAffineLPError: direct IF master LP failed: (HiGHS Status 0: Not Set)
+
+code/snnverify/verification/if_affine.py:592: IFAffineLPError
+________ test_cut_lp_matches_fully_enumerated_firing_graph_lp[weights4] ________
+
+weights = (-150.0, 250.0, -100.0)
+
+    @pytest.mark.parametrize("weights", [
+        (200., -200.), (200., -50.), (100.,), (150., 150., -150.),
+        (-150., 250., -100.), (0., 0., 0.), (50., 50., 100.),
+    ])
+    def test_cut_lp_matches_fully_enumerated_firing_graph_lp(weights: tuple[float, ...]) -> None:
+        points = tuple(product(range(5), repeat=len(weights)))
+        targets = np.asarray([neuron_time(weights, point) for point in points])
+        x = np.asarray(points, dtype=float)
+        midpoint = np.full(len(weights), 2.)
+        rows = np.column_stack((x - midpoint, np.ones(len(x))))
+        objective = np.zeros(len(weights) + 1)
+        objective[-1] = -1.
+        optimizer = IFDirectLPOptimizer()
+>       bounds = optimizer.fit(weights, (0,) * len(weights), (4,) * len(weights), threshold=100., terminal=4)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+code/tests/test_if_direct_lp.py:46: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+code/snnverify/verification/if_affine.py:557: in fit
+    lower_form, n_low = self._fit_side(graph, 1, layer, neuron)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+code/snnverify/verification/if_affine.py:617: in _fit_side
+    solution = self._solve_master_lp(objective, rows, targets, layer=layer, neuron=neuron,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <snnverify.verification.if_affine.IFDirectLPOptimizer object at 0x7ffa8c3b0ad0>
+objective = array([ 0.,  0.,  0., -1.])
+rows = array([[-2., -2., -2.,  1.],
+       [ 2.,  2.,  2.,  1.],
+       [ 0.,  0.,  0.,  1.],
+       [-2.,  2., -2.,  1.],
+  ...],
+       [-2.,  0.,  0.,  1.],
+       [ 2.,  0.,  0.,  1.],
+       [ 0.,  0., -2.,  1.],
+       [ 0.,  0.,  2.,  1.]])
+targets = array([4., 4., 4., 4., 1., 4., 4., 1., 4., 4., 3., 4., 4.]), layer = 0
+neuron = 0, side = <AffineBoundSide.LOWER: 'lower'>, iteration = 1
+
+    def _solve_master_lp(
+        self, objective: np.ndarray, rows: np.ndarray, targets: np.ndarray, *,
+        layer: int, neuron: int, side: AffineBoundSide, iteration: int,
+    ) -> np.ndarray:
+        """Solve one midpoint LP; keep failures observable and never certify them."""
+        options: dict[str, float | int] = {"threads": 1}
+        if self.deadline is not None:
+            options["time_limit"] = max(1e-4, self.deadline - time.perf_counter())
+        started = time.perf_counter()
+        # SciPy forwards this native HiGHS option but warns because its
+        # Python option registry does not list it. Keep every LP single-threaded.
+        with warnings.catch_warnings():
+            warnings.filterwarnings("ignore", message="Unrecognized options detected:.*threads.*", category=OptimizeWarning)
+            fitted = linprog(objective, A_ub=rows, b_ub=targets,
+                             bounds=[(None, None)] * len(objective), method="highs-ipm", options=options)
+        self.statistics.lp_seconds += time.perf_counter() - started
+        self.statistics.lp_solves += 1
+        _check_deadline(self.deadline)
+        if not fitted.success:
+            if self.on_failure is not None:
+                self.on_failure(IFLPFailure(layer, neuron, side, iteration, int(fitted.status),
+                                            str(fitted.message), objective.copy(), rows.copy(), targets.copy()))
+            if self.deadline is not None and fitted.status == 1:
+                raise IFAffineTimeout("direct IF master LP deadline exceeded")
+>           raise IFAffineLPError(f"direct IF master LP failed: {fitted.message}")
+E           snnverify.verification.if_affine.IFAffineLPError: direct IF master LP failed: (HiGHS Status 0: Not Set)
+
+code/snnverify/verification/if_affine.py:592: IFAffineLPError
+________ test_cut_lp_matches_fully_enumerated_firing_graph_lp[weights5] ________
+
+weights = (0.0, 0.0, 0.0)
+
+    @pytest.mark.parametrize("weights", [
+        (200., -200.), (200., -50.), (100.,), (150., 150., -150.),
+        (-150., 250., -100.), (0., 0., 0.), (50., 50., 100.),
+    ])
+    def test_cut_lp_matches_fully_enumerated_firing_graph_lp(weights: tuple[float, ...]) -> None:
+        points = tuple(product(range(5), repeat=len(weights)))
+        targets = np.asarray([neuron_time(weights, point) for point in points])
+        x = np.asarray(points, dtype=float)
+        midpoint = np.full(len(weights), 2.)
+        rows = np.column_stack((x - midpoint, np.ones(len(x))))
+        objective = np.zeros(len(weights) + 1)
+        objective[-1] = -1.
+        optimizer = IFDirectLPOptimizer()
+>       bounds = optimizer.fit(weights, (0,) * len(weights), (4,) * len(weights), threshold=100., terminal=4)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+code/tests/test_if_direct_lp.py:46: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+code/snnverify/verification/if_affine.py:557: in fit
+    lower_form, n_low = self._fit_side(graph, 1, layer, neuron)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+code/snnverify/verification/if_affine.py:617: in _fit_side
+    solution = self._solve_master_lp(objective, rows, targets, layer=layer, neuron=neuron,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <snnverify.verification.if_affine.IFDirectLPOptimizer object at 0x7ffa91750f50>
+objective = array([-1.]), rows = array([[1.]]), targets = array([4.]), layer = 0
+neuron = 0, side = <AffineBoundSide.LOWER: 'lower'>, iteration = 1
+
+    def _solve_master_lp(
+        self, objective: np.ndarray, rows: np.ndarray, targets: np.ndarray, *,
+        layer: int, neuron: int, side: AffineBoundSide, iteration: int,
+    ) -> np.ndarray:
+        """Solve one midpoint LP; keep failures observable and never certify them."""
+        options: dict[str, float | int] = {"threads": 1}
+        if self.deadline is not None:
+            options["time_limit"] = max(1e-4, self.deadline - time.perf_counter())
+        started = time.perf_counter()
+        # SciPy forwards this native HiGHS option but warns because its
+        # Python option registry does not list it. Keep every LP single-threaded.
+        with warnings.catch_warnings():
+            warnings.filterwarnings("ignore", message="Unrecognized options detected:.*threads.*", category=OptimizeWarning)
+            fitted = linprog(objective, A_ub=rows, b_ub=targets,
+                             bounds=[(None, None)] * len(objective), method="highs-ipm", options=options)
+        self.statistics.lp_seconds += time.perf_counter() - started
+        self.statistics.lp_solves += 1
+        _check_deadline(self.deadline)
+        if not fitted.success:
+            if self.on_failure is not None:
+                self.on_failure(IFLPFailure(layer, neuron, side, iteration, int(fitted.status),
+                                            str(fitted.message), objective.copy(), rows.copy(), targets.copy()))
+            if self.deadline is not None and fitted.status == 1:
+                raise IFAffineTimeout("direct IF master LP deadline exceeded")
+>           raise IFAffineLPError(f"direct IF master LP failed: {fitted.message}")
+E           snnverify.verification.if_affine.IFAffineLPError: direct IF master LP failed: (HiGHS Status 0: Not Set)
+
+code/snnverify/verification/if_affine.py:592: IFAffineLPError
+________ test_cut_lp_matches_fully_enumerated_firing_graph_lp[weights6] ________
+
+weights = (50.0, 50.0, 100.0)
+
+    @pytest.mark.parametrize("weights", [
+        (200., -200.), (200., -50.), (100.,), (150., 150., -150.),
+        (-150., 250., -100.), (0., 0., 0.), (50., 50., 100.),
+    ])
+    def test_cut_lp_matches_fully_enumerated_firing_graph_lp(weights: tuple[float, ...]) -> None:
+        points = tuple(product(range(5), repeat=len(weights)))
+        targets = np.asarray([neuron_time(weights, point) for point in points])
+        x = np.asarray(points, dtype=float)
+        midpoint = np.full(len(weights), 2.)
+        rows = np.column_stack((x - midpoint, np.ones(len(x))))
+        objective = np.zeros(len(weights) + 1)
+        objective[-1] = -1.
+        optimizer = IFDirectLPOptimizer()
+>       bounds = optimizer.fit(weights, (0,) * len(weights), (4,) * len(weights), threshold=100., terminal=4)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+code/tests/test_if_direct_lp.py:46: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+code/snnverify/verification/if_affine.py:557: in fit
+    lower_form, n_low = self._fit_side(graph, 1, layer, neuron)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+code/snnverify/verification/if_affine.py:617: in _fit_side
+    solution = self._solve_master_lp(objective, rows, targets, layer=layer, neuron=neuron,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <snnverify.verification.if_affine.IFDirectLPOptimizer object at 0x7ffa91745850>
+objective = array([ 0.,  0.,  0., -1.])
+rows = array([[-2., -2., -2.,  1.],
+       [ 2.,  2.,  2.,  1.],
+       [ 0.,  0.,  0.,  1.],
+       [-2.,  2., -2.,  1.],
+  ...],
+       [-2.,  0.,  0.,  1.],
+       [ 2.,  0.,  0.,  1.],
+       [ 0., -2.,  0.,  1.],
+       [ 0.,  2.,  0.,  1.]])
+targets = array([1., 4., 3., 1., 4., 4., 4., 3., 4., 3., 3., 3., 3.]), layer = 0
+neuron = 0, side = <AffineBoundSide.LOWER: 'lower'>, iteration = 1
+
+    def _solve_master_lp(
+        self, objective: np.ndarray, rows: np.ndarray, targets: np.ndarray, *,
+        layer: int, neuron: int, side: AffineBoundSide, iteration: int,
+    ) -> np.ndarray:
+        """Solve one midpoint LP; keep failures observable and never certify them."""
+        options: dict[str, float | int] = {"threads": 1}
+        if self.deadline is not None:
+            options["time_limit"] = max(1e-4, self.deadline - time.perf_counter())
+        started = time.perf_counter()
+        # SciPy forwards this native HiGHS option but warns because its
+        # Python option registry does not list it. Keep every LP single-threaded.
+        with warnings.catch_warnings():
+            warnings.filterwarnings("ignore", message="Unrecognized options detected:.*threads.*", category=OptimizeWarning)
+            fitted = linprog(objective, A_ub=rows, b_ub=targets,
+                             bounds=[(None, None)] * len(objective), method="highs-ipm", options=options)
+        self.statistics.lp_seconds += time.perf_counter() - started
+        self.statistics.lp_solves += 1
+        _check_deadline(self.deadline)
+        if not fitted.success:
+            if self.on_failure is not None:
+                self.on_failure(IFLPFailure(layer, neuron, side, iteration, int(fitted.status),
+                                            str(fitted.message), objective.copy(), rows.copy(), targets.copy()))
+            if self.deadline is not None and fitted.status == 1:
+                raise IFAffineTimeout("direct IF master LP deadline exceeded")
+>           raise IFAffineLPError(f"direct IF master LP failed: {fitted.message}")
+E           snnverify.verification.if_affine.IFAffineLPError: direct IF master LP failed: (HiGHS Status 0: Not Set)
+
+code/snnverify/verification/if_affine.py:592: IFAffineLPError
+________ test_direct_lp_float_threshold_band_contains_canonical_neuron _________
+
+    def test_direct_lp_float_threshold_band_contains_canonical_neuron() -> None:
+        for weights in ((100., 2.**-50, -2.**-50),
+                        (np.nextafter(100., np.inf), -25., 25.),
+                        (100., np.nextafter(0., 1.), -np.nextafter(0., 1.))):
+            fixture = Fixture("direct_lp_float", (np.asarray([weights]),), (1, 1, 1), 3, steps=5)
+            config, matrices = reference_config(fixture)
+>           bounds = IFDirectLPOptimizer().fit(weights, (0, 0, 0), (4, 4, 4), threshold=100., terminal=4)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+code/tests/test_if_direct_lp.py:66: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+code/snnverify/verification/if_affine.py:557: in fit
+    lower_form, n_low = self._fit_side(graph, 1, layer, neuron)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+code/snnverify/verification/if_affine.py:617: in _fit_side
+    solution = self._solve_master_lp(objective, rows, targets, layer=layer, neuron=neuron,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <snnverify.verification.if_affine.IFDirectLPOptimizer object at 0x7ffa91793ed0>
+objective = array([ 0.,  0.,  0., -1.])
+rows = array([[-2., -2., -2.,  1.],
+       [ 2.,  2.,  2.,  1.],
+       [ 0.,  0.,  0.,  1.],
+       [-2.,  2., -2.,  1.],
+  ...],
+       [ 0., -2.,  0.,  1.],
+       [ 0.,  2.,  0.,  1.],
+       [ 0.,  0., -2.,  1.],
+       [ 0.,  0.,  2.,  1.]])
+targets = array([1., 4., 3., 1., 4., 1., 4., 1., 4., 3., 3., 3., 3.]), layer = 0
+neuron = 0, side = <AffineBoundSide.LOWER: 'lower'>, iteration = 1
+
+    def _solve_master_lp(
+        self, objective: np.ndarray, rows: np.ndarray, targets: np.ndarray, *,
+        layer: int, neuron: int, side: AffineBoundSide, iteration: int,
+    ) -> np.ndarray:
+        """Solve one midpoint LP; keep failures observable and never certify them."""
+        options: dict[str, float | int] = {"threads": 1}
+        if self.deadline is not None:
+            options["time_limit"] = max(1e-4, self.deadline - time.perf_counter())
+        started = time.perf_counter()
+        # SciPy forwards this native HiGHS option but warns because its
+        # Python option registry does not list it. Keep every LP single-threaded.
+        with warnings.catch_warnings():
+            warnings.filterwarnings("ignore", message="Unrecognized options detected:.*threads.*", category=OptimizeWarning)
+            fitted = linprog(objective, A_ub=rows, b_ub=targets,
+                             bounds=[(None, None)] * len(objective), method="highs-ipm", options=options)
+        self.statistics.lp_seconds += time.perf_counter() - started
+        self.statistics.lp_solves += 1
+        _check_deadline(self.deadline)
+        if not fitted.success:
+            if self.on_failure is not None:
+                self.on_failure(IFLPFailure(layer, neuron, side, iteration, int(fitted.status),
+                                            str(fitted.message), objective.copy(), rows.copy(), targets.copy()))
+            if self.deadline is not None and fitted.status == 1:
+                raise IFAffineTimeout("direct IF master LP deadline exceeded")
+>           raise IFAffineLPError(f"direct IF master LP failed: {fitted.message}")
+E           snnverify.verification.if_affine.IFAffineLPError: direct IF master LP failed: (HiGHS Status 0: Not Set)
+
+code/snnverify/verification/if_affine.py:592: IFAffineLPError
+_______ test_lp_cache_preserves_certificates_for_irrelevant_late_inputs ________
+
+    def test_lp_cache_preserves_certificates_for_irrelevant_late_inputs() -> None:
+        optimizer = IFDirectLPOptimizer()
+>       first = optimizer.fit((200., -200.), (0, 3), (2, 4), threshold=100., terminal=4)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+code/tests/test_if_direct_lp.py:76: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+code/snnverify/verification/if_affine.py:557: in fit
+    lower_form, n_low = self._fit_side(graph, 1, layer, neuron)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+code/snnverify/verification/if_affine.py:617: in _fit_side
+    solution = self._solve_master_lp(objective, rows, targets, layer=layer, neuron=neuron,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <snnverify.verification.if_affine.IFDirectLPOptimizer object at 0x7ffa92bd4650>
+objective = array([ 0., -1.])
+rows = array([[-1.,  1.],
+       [ 1.,  1.],
+       [ 0.,  1.]])
+targets = array([1., 3., 2.]), layer = 0, neuron = 0
+side = <AffineBoundSide.LOWER: 'lower'>, iteration = 1
+
+    def _solve_master_lp(
+        self, objective: np.ndarray, rows: np.ndarray, targets: np.ndarray, *,
+        layer: int, neuron: int, side: AffineBoundSide, iteration: int,
+    ) -> np.ndarray:
+        """Solve one midpoint LP; keep failures observable and never certify them."""
+        options: dict[str, float | int] = {"threads": 1}
+        if self.deadline is not None:
+            options["time_limit"] = max(1e-4, self.deadline - time.perf_counter())
+        started = time.perf_counter()
+        # SciPy forwards this native HiGHS option but warns because its
+        # Python option registry does not list it. Keep every LP single-threaded.
+        with warnings.catch_warnings():
+            warnings.filterwarnings("ignore", message="Unrecognized options detected:.*threads.*", category=OptimizeWarning)
+            fitted = linprog(objective, A_ub=rows, b_ub=targets,
+                             bounds=[(None, None)] * len(objective), method="highs-ipm", options=options)
+        self.statistics.lp_seconds += time.perf_counter() - started
+        self.statistics.lp_solves += 1
+        _check_deadline(self.deadline)
+        if not fitted.success:
+            if self.on_failure is not None:
+                self.on_failure(IFLPFailure(layer, neuron, side, iteration, int(fitted.status),
+                                            str(fitted.message), objective.copy(), rows.copy(), targets.copy()))
+            if self.deadline is not None and fitted.status == 1:
+                raise IFAffineTimeout("direct IF master LP deadline exceeded")
+>           raise IFAffineLPError(f"direct IF master LP failed: {fitted.message}")
+E           snnverify.verification.if_affine.IFAffineLPError: direct IF master LP failed: (HiGHS Status 0: Not Set)
+
+code/snnverify/verification/if_affine.py:592: IFAffineLPError
+_________ test_direct_lp_backward_gap_cancels_shared_hidden_dependence _________
+
+    def test_direct_lp_backward_gap_cancels_shared_hidden_dependence() -> None:
+        weights = (np.asarray([[200., 200., -200.]]), np.asarray([[200.], [200.]]))
+        domain = IFTimeDomain((1, 2, 1), 1, 10)
+>       certificate = verify_if_affine(weights, domain, 0, relaxation=IFAffineRelaxation.DIRECT_LP)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+code/tests/test_if_direct_lp.py:87: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+code/snnverify/verification/if_affine.py:1104: in verify_if_affine
+    return _verify_float_affine(weights, domain, prediction, threshold, layer_intervals, deadline,
+code/snnverify/verification/if_affine.py:968: in _verify_float_affine
+    local = _fit_direct_lp_batch(values, lower, upper, threshold, domain.terminal, lp_optimizer, index, interval)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+code/snnverify/verification/if_affine.py:791: in _fit_direct_lp_batch
+    bound = optimizer.fit(tuple(map(float, row)), tuple(map(int, lower)), tuple(map(int, upper)),
+code/snnverify/verification/if_affine.py:557: in fit
+    lower_form, n_low = self._fit_side(graph, 1, layer, neuron)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+code/snnverify/verification/if_affine.py:617: in _fit_side
+    solution = self._solve_master_lp(objective, rows, targets, layer=layer, neuron=neuron,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <snnverify.verification.if_affine.IFDirectLPOptimizer object at 0x7ffa91cebe90>
+objective = array([ 0.,  0.,  0., -1.])
+rows = array([[-1., -1., -1.,  1.],
+       [ 1.,  1.,  1.,  1.],
+       [ 0.,  0.,  0.,  1.],
+       [-1.,  1., -1.,  1.],
+  ...],
+       [ 0., -1.,  0.,  1.],
+       [ 0.,  1.,  0.,  1.],
+       [ 0.,  0., -1.,  1.],
+       [ 0.,  0.,  1.,  1.]])
+targets = array([2., 4., 3., 4., 2., 1., 4., 1., 3., 2., 4., 3., 2.]), layer = 1
+neuron = 0, side = <AffineBoundSide.LOWER: 'lower'>, iteration = 1
+
+    def _solve_master_lp(
+        self, objective: np.ndarray, rows: np.ndarray, targets: np.ndarray, *,
+        layer: int, neuron: int, side: AffineBoundSide, iteration: int,
+    ) -> np.ndarray:
+        """Solve one midpoint LP; keep failures observable and never certify them."""
+        options: dict[str, float | int] = {"threads": 1}
+        if self.deadline is not None:
+            options["time_limit"] = max(1e-4, self.deadline - time.perf_counter())
+        started = time.perf_counter()
+        # SciPy forwards this native HiGHS option but warns because its
+        # Python option registry does not list it. Keep every LP single-threaded.
+        with warnings.catch_warnings():
+            warnings.filterwarnings("ignore", message="Unrecognized options detected:.*threads.*", category=OptimizeWarning)
+            fitted = linprog(objective, A_ub=rows, b_ub=targets,
+                             bounds=[(None, None)] * len(objective), method="highs-ipm", options=options)
+        self.statistics.lp_seconds += time.perf_counter() - started
+        self.statistics.lp_solves += 1
+        _check_deadline(self.deadline)
+        if not fitted.success:
+            if self.on_failure is not None:
+                self.on_failure(IFLPFailure(layer, neuron, side, iteration, int(fitted.status),
+                                            str(fitted.message), objective.copy(), rows.copy(), targets.copy()))
+            if self.deadline is not None and fitted.status == 1:
+                raise IFAffineTimeout("direct IF master LP deadline exceeded")
+>           raise IFAffineLPError(f"direct IF master LP failed: {fitted.message}")
+E           snnverify.verification.if_affine.IFAffineLPError: direct IF master LP failed: (HiGHS Status 0: Not Set)
+
+code/snnverify/verification/if_affine.py:592: IFAffineLPError
+_ test_direct_lp_branches_match_complete_canonical_domain_and_report_progress __
+
+    def test_direct_lp_branches_match_complete_canonical_domain_and_report_progress() -> None:
+        fixture = Fixture("direct_lp_branches", (
+            np.asarray([[200., -100., 150.], [-50., 200., -100.]]),
+            np.asarray([[200., -50.], [-50., 200.]]),
+        ), (1, 2, 1), 2, steps=5)
+        cfg, matrices = reference_config(fixture)
+        domain = IFTimeDomain(fixture.center, fixture.budget, 4)
+        baseline = forward(cfg, matrices, np.asarray(fixture.center).reshape(1, 3))
+        robust = all(forward(cfg, matrices, np.asarray(point).reshape(1, 3)) == baseline
+                     for point in admissible_inputs(domain))
+        expected = LIFVerdict.ROBUST if robust else LIFVerdict.NOT_ROBUST
+        for method in IFBranchMethod.for_norm(IFTimeNorm.L1):
+            progress: list[IFBranchProgress] = []
+            result = verify_if_branch_and_bound(cfg, matrices, domain, method=method, timeout=None,
+                                                relaxation=IFAffineRelaxation.DIRECT_LP,
+                                                guard_roundoff=True, on_progress=progress.append)
+>           assert result.verdict is expected and result.error is None
+E           AssertionError: assert (<LIFVerdict.ERROR: 'error'> is <LIFVerdict.NOT_ROBUST: 'not_robust'>)
+E            +  where <LIFVerdict.ERROR: 'error'> = IFBranchResult(method=<IFBranchMethod.BC_IBP_CROWN: 'bc_ibp_crown'>, prediction=0, verdict=<LIFVerdict.ERROR: 'error'>...econds=0.0), error='direct IF master LP failed: (HiGHS Status 0: Not Set)', ibp_calls=0, ibp_prunes=0, ibp_seconds=0.0).verdict
+
+code/tests/test_if_direct_lp.py:118: AssertionError
+____ test_interior_point_solves_captured_mnist_simplex_failure[576-22-251] _____
+
+sample = 576, iteration = 22, number_rows = 251
+
+    @pytest.mark.parametrize("sample,iteration,number_rows", [(576, 22, 251), (1731, 59, 547)])
+    def test_interior_point_solves_captured_mnist_simplex_failure(
+        sample: int, iteration: int, number_rows: int,
+    ) -> None:
+        # Actual first-neuron lower-plane LPs. These fixed problems reproduce
+        # HiGHS 1.12 simplex UNKNOWN; do not regenerate them with the fitter.
+        with np.load(Path(__file__).parent / f"fixtures/if_lp_s{sample}_iteration{iteration}.npz") as data:
+            objective, rows, targets = data["objective"], data["rows"], data["targets"]
+        assert rows.shape == (number_rows, 785)
+        assert np.all(rows @ np.zeros(785) < targets)
+        optimizer = IFDirectLPOptimizer()
+>       solution = optimizer._solve_master_lp(objective, rows, targets, layer=1, neuron=0,
+                                              side=AffineBoundSide.LOWER, iteration=iteration)
+
+code/tests/test_if_direct_lp.py:170: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <snnverify.verification.if_affine.IFDirectLPOptimizer object at 0x7ffa9598afd0>
+objective = array([ 0.,  0.,  0.,  0.,  0.,  0.,  0.,  0.,  0.,  0.,  0.,  0.,  0.,
+        0.,  0.,  0.,  0.,  0.,  0.,  0.,  0.,... 0.,  0.,  0.,
+        0.,  0.,  0.,  0.,  0.,  0.,  0.,  0.,  0.,  0.,  0.,  0.,  0.,
+        0.,  0.,  0.,  0., -1.])
+rows = array([[-1.5, -1.5, -1.5, ..., -1.5, -1.5,  1. ],
+       [ 1.5,  1.5,  1.5, ...,  1.5,  1.5,  1. ],
+       [-0.5, -0.5... 0.5, -1.5,  1. ],
+       [-1.5,  0.5, -1.5, ...,  0.5, -1.5,  1. ],
+       [-1.5,  0.5, -1.5, ...,  0.5, -1.5,  1. ]])
+targets = array([1., 4., 2., 2., 2., 2., 2., 2., 2., 1., 2., 2., 1., 1., 2., 2., 1.,
+       2., 1., 2., 2., 2., 2., 2., 2., 2., ...1., 1., 1., 1., 1., 1., 1., 1., 1., 1., 1., 1., 1., 1., 1.,
+       1., 1., 1., 1., 1., 1., 1., 1., 1., 1., 1., 1., 1.])
+layer = 1, neuron = 0, side = <AffineBoundSide.LOWER: 'lower'>, iteration = 22
+
+    def _solve_master_lp(
+        self, objective: np.ndarray, rows: np.ndarray, targets: np.ndarray, *,
+        layer: int, neuron: int, side: AffineBoundSide, iteration: int,
+    ) -> np.ndarray:
+        """Solve one midpoint LP; keep failures observable and never certify them."""
+        options: dict[str, float | int] = {"threads": 1}
+        if self.deadline is not None:
+            options["time_limit"] = max(1e-4, self.deadline - time.perf_counter())
+        started = time.perf_counter()
+        # SciPy forwards this native HiGHS option but warns because its
+        # Python option registry does not list it. Keep every LP single-threaded.
+        with warnings.catch_warnings():
+            warnings.filterwarnings("ignore", message="Unrecognized options detected:.*threads.*", category=OptimizeWarning)
+            fitted = linprog(objective, A_ub=rows, b_ub=targets,
+                             bounds=[(None, None)] * len(objective), method="highs-ipm", options=options)
+        self.statistics.lp_seconds += time.perf_counter() - started
+        self.statistics.lp_solves += 1
+        _check_deadline(self.deadline)
+        if not fitted.success:
+            if self.on_failure is not None:
+                self.on_failure(IFLPFailure(layer, neuron, side, iteration, int(fitted.status),
+                                            str(fitted.message), objective.copy(), rows.copy(), targets.copy()))
+            if self.deadline is not None and fitted.status == 1:
+                raise IFAffineTimeout("direct IF master LP deadline exceeded")
+>           raise IFAffineLPError(f"direct IF master LP failed: {fitted.message}")
+E           snnverify.verification.if_affine.IFAffineLPError: direct IF master LP failed: (HiGHS Status 0: Not Set)
+
+code/snnverify/verification/if_affine.py:592: IFAffineLPError
+____ test_interior_point_solves_captured_mnist_simplex_failure[1731-59-547] ____
+
+sample = 1731, iteration = 59, number_rows = 547
+
+    @pytest.mark.parametrize("sample,iteration,number_rows", [(576, 22, 251), (1731, 59, 547)])
+    def test_interior_point_solves_captured_mnist_simplex_failure(
+        sample: int, iteration: int, number_rows: int,
+    ) -> None:
+        # Actual first-neuron lower-plane LPs. These fixed problems reproduce
+        # HiGHS 1.12 simplex UNKNOWN; do not regenerate them with the fitter.
+        with np.load(Path(__file__).parent / f"fixtures/if_lp_s{sample}_iteration{iteration}.npz") as data:
+            objective, rows, targets = data["objective"], data["rows"], data["targets"]
+        assert rows.shape == (number_rows, 785)
+        assert np.all(rows @ np.zeros(785) < targets)
+        optimizer = IFDirectLPOptimizer()
+>       solution = optimizer._solve_master_lp(objective, rows, targets, layer=1, neuron=0,
+                                              side=AffineBoundSide.LOWER, iteration=iteration)
+
+code/tests/test_if_direct_lp.py:170: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <snnverify.verification.if_affine.IFDirectLPOptimizer object at 0x7ffa8c3b3d10>
+objective = array([ 0.,  0.,  0.,  0.,  0.,  0.,  0.,  0.,  0.,  0.,  0.,  0.,  0.,
+        0.,  0.,  0.,  0.,  0.,  0.,  0.,  0.,... 0.,  0.,  0.,
+        0.,  0.,  0.,  0.,  0.,  0.,  0.,  0.,  0.,  0.,  0.,  0.,  0.,
+        0.,  0.,  0.,  0., -1.])
+rows = array([[-1.5, -1.5, -1.5, ..., -1.5, -1.5,  1. ],
+       [ 1.5,  1.5,  1.5, ...,  1.5,  1.5,  1. ],
+       [-0.5, -0.5...-1.5, -1.5,  1. ],
+       [-1.5, -1.5,  1.5, ..., -1.5, -1.5,  1. ],
+       [-0.5, -1.5,  1.5, ..., -1.5, -1.5,  1. ]])
+targets = array([1., 4., 3., 2., 2., 2., 2., 2., 2., 2., 2., 2., 1., 2., 2., 2., 2.,
+       2., 2., 2., 3., 2., 3., 2., 3., 3., ... 1., 1., 1., 1., 1., 1.,
+       1., 1., 1., 1., 1., 1., 1., 1., 1., 1., 1., 1., 1., 1., 1., 1., 1.,
+       1., 1., 1.])
+layer = 1, neuron = 0, side = <AffineBoundSide.LOWER: 'lower'>, iteration = 59
+
+    def _solve_master_lp(
+        self, objective: np.ndarray, rows: np.ndarray, targets: np.ndarray, *,
+        layer: int, neuron: int, side: AffineBoundSide, iteration: int,
+    ) -> np.ndarray:
+        """Solve one midpoint LP; keep failures observable and never certify them."""
+        options: dict[str, float | int] = {"threads": 1}
+        if self.deadline is not None:
+            options["time_limit"] = max(1e-4, self.deadline - time.perf_counter())
+        started = time.perf_counter()
+        # SciPy forwards this native HiGHS option but warns because its
+        # Python option registry does not list it. Keep every LP single-threaded.
+        with warnings.catch_warnings():
+            warnings.filterwarnings("ignore", message="Unrecognized options detected:.*threads.*", category=OptimizeWarning)
+            fitted = linprog(objective, A_ub=rows, b_ub=targets,
+                             bounds=[(None, None)] * len(objective), method="highs-ipm", options=options)
+        self.statistics.lp_seconds += time.perf_counter() - started
+        self.statistics.lp_solves += 1
+        _check_deadline(self.deadline)
+        if not fitted.success:
+            if self.on_failure is not None:
+                self.on_failure(IFLPFailure(layer, neuron, side, iteration, int(fitted.status),
+                                            str(fitted.message), objective.copy(), rows.copy(), targets.copy()))
+            if self.deadline is not None and fitted.status == 1:
+                raise IFAffineTimeout("direct IF master LP deadline exceeded")
+>           raise IFAffineLPError(f"direct IF master LP failed: {fitted.message}")
+E           snnverify.verification.if_affine.IFAffineLPError: direct IF master LP failed: (HiGHS Status 0: Not Set)
+
+code/snnverify/verification/if_affine.py:592: IFAffineLPError
+_ test_linf_lp_crown_and_all_branch_methods_match_exhaustive_forward[weights0] _
+
+weights = (array([[ 200., -100.],
+       [ -50.,  200.]]), array([[ 200., -100.],
+       [ -50.,  200.]]))
+
+    @pytest.mark.parametrize("weights", [
+        (np.asarray([[200., -100.], [-50., 200.]]),) * 2,
+        (np.asarray([[200., -200.]]), np.asarray([[200.], [200.]])),
+    ])
+    def test_linf_lp_crown_and_all_branch_methods_match_exhaustive_forward(
+        weights: tuple[np.ndarray, ...],
+    ) -> None:
+        fixture = Fixture("linf_branches", weights, (1, 2), 1, steps=5)
+        cfg, matrices = reference_config(fixture)
+        domain = IFTimeDomain(fixture.center, 1, 4, norm=IFTimeNorm.LINF)
+        prediction = forward(cfg, matrices, np.asarray(fixture.center).reshape(1, 2))
+        outputs: list[tuple[tuple[int, ...], int, tuple[int, ...]]] = []
+        for point in admissible_inputs(domain):
+            times: list[np.ndarray] = []
+            label = forward(cfg, matrices, np.asarray(point).reshape(1, 2), layers_firing_time_return=times)
+            outputs.append((point, label, tuple(map(int, times[-1]))))
+        expected = (LIFVerdict.ROBUST if all(label == prediction for _, label, _ in outputs)
+                    else LIFVerdict.NOT_ROBUST)
+>       certificate = verify_if_affine(weights, domain, prediction, relaxation=IFAffineRelaxation.DIRECT_LP)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+code/tests/test_if_linf.py:91: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+code/snnverify/verification/if_affine.py:1104: in verify_if_affine
+    return _verify_float_affine(weights, domain, prediction, threshold, layer_intervals, deadline,
+code/snnverify/verification/if_affine.py:968: in _verify_float_affine
+    local = _fit_direct_lp_batch(values, lower, upper, threshold, domain.terminal, lp_optimizer, index, interval)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+code/snnverify/verification/if_affine.py:791: in _fit_direct_lp_batch
+    bound = optimizer.fit(tuple(map(float, row)), tuple(map(int, lower)), tuple(map(int, upper)),
+code/snnverify/verification/if_affine.py:557: in fit
+    lower_form, n_low = self._fit_side(graph, 1, layer, neuron)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+code/snnverify/verification/if_affine.py:617: in _fit_side
+    solution = self._solve_master_lp(objective, rows, targets, layer=layer, neuron=neuron,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <snnverify.verification.if_affine.IFDirectLPOptimizer object at 0x7ffa91727890>
+objective = array([ 0.,  0., -1.])
+rows = array([[-1., -1.,  1.],
+       [ 1.,  1.,  1.],
+       [ 0.,  0.,  1.],
+       [-1.,  1.,  1.],
+       [ 1., -1.,  1.],
+       [-1.,  0.,  1.],
+       [ 1.,  0.,  1.],
+       [ 0., -1.,  1.],
+       [ 0.,  1.,  1.]])
+targets = array([1., 3., 2., 1., 4., 1., 4., 4., 2.]), layer = 1, neuron = 0
+side = <AffineBoundSide.LOWER: 'lower'>, iteration = 1
+
+    def _solve_master_lp(
+        self, objective: np.ndarray, rows: np.ndarray, targets: np.ndarray, *,
+        layer: int, neuron: int, side: AffineBoundSide, iteration: int,
+    ) -> np.ndarray:
+        """Solve one midpoint LP; keep failures observable and never certify them."""
+        options: dict[str, float | int] = {"threads": 1}
+        if self.deadline is not None:
+            options["time_limit"] = max(1e-4, self.deadline - time.perf_counter())
+        started = time.perf_counter()
+        # SciPy forwards this native HiGHS option but warns because its
+        # Python option registry does not list it. Keep every LP single-threaded.
+        with warnings.catch_warnings():
+            warnings.filterwarnings("ignore", message="Unrecognized options detected:.*threads.*", category=OptimizeWarning)
+            fitted = linprog(objective, A_ub=rows, b_ub=targets,
+                             bounds=[(None, None)] * len(objective), method="highs-ipm", options=options)
+        self.statistics.lp_seconds += time.perf_counter() - started
+        self.statistics.lp_solves += 1
+        _check_deadline(self.deadline)
+        if not fitted.success:
+            if self.on_failure is not None:
+                self.on_failure(IFLPFailure(layer, neuron, side, iteration, int(fitted.status),
+                                            str(fitted.message), objective.copy(), rows.copy(), targets.copy()))
+            if self.deadline is not None and fitted.status == 1:
+                raise IFAffineTimeout("direct IF master LP deadline exceeded")
+>           raise IFAffineLPError(f"direct IF master LP failed: {fitted.message}")
+E           snnverify.verification.if_affine.IFAffineLPError: direct IF master LP failed: (HiGHS Status 0: Not Set)
+
+code/snnverify/verification/if_affine.py:592: IFAffineLPError
+_ test_linf_lp_crown_and_all_branch_methods_match_exhaustive_forward[weights1] _
+
+weights = (array([[ 200., -200.]]), array([[200.],
+       [200.]]))
+
+    @pytest.mark.parametrize("weights", [
+        (np.asarray([[200., -100.], [-50., 200.]]),) * 2,
+        (np.asarray([[200., -200.]]), np.asarray([[200.], [200.]])),
+    ])
+    def test_linf_lp_crown_and_all_branch_methods_match_exhaustive_forward(
+        weights: tuple[np.ndarray, ...],
+    ) -> None:
+        fixture = Fixture("linf_branches", weights, (1, 2), 1, steps=5)
+        cfg, matrices = reference_config(fixture)
+        domain = IFTimeDomain(fixture.center, 1, 4, norm=IFTimeNorm.LINF)
+        prediction = forward(cfg, matrices, np.asarray(fixture.center).reshape(1, 2))
+        outputs: list[tuple[tuple[int, ...], int, tuple[int, ...]]] = []
+        for point in admissible_inputs(domain):
+            times: list[np.ndarray] = []
+            label = forward(cfg, matrices, np.asarray(point).reshape(1, 2), layers_firing_time_return=times)
+            outputs.append((point, label, tuple(map(int, times[-1]))))
+        expected = (LIFVerdict.ROBUST if all(label == prediction for _, label, _ in outputs)
+                    else LIFVerdict.NOT_ROBUST)
+>       certificate = verify_if_affine(weights, domain, prediction, relaxation=IFAffineRelaxation.DIRECT_LP)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+code/tests/test_if_linf.py:91: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+code/snnverify/verification/if_affine.py:1104: in verify_if_affine
+    return _verify_float_affine(weights, domain, prediction, threshold, layer_intervals, deadline,
+code/snnverify/verification/if_affine.py:968: in _verify_float_affine
+    local = _fit_direct_lp_batch(values, lower, upper, threshold, domain.terminal, lp_optimizer, index, interval)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+code/snnverify/verification/if_affine.py:791: in _fit_direct_lp_batch
+    bound = optimizer.fit(tuple(map(float, row)), tuple(map(int, lower)), tuple(map(int, upper)),
+code/snnverify/verification/if_affine.py:557: in fit
+    lower_form, n_low = self._fit_side(graph, 1, layer, neuron)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+code/snnverify/verification/if_affine.py:617: in _fit_side
+    solution = self._solve_master_lp(objective, rows, targets, layer=layer, neuron=neuron,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <snnverify.verification.if_affine.IFDirectLPOptimizer object at 0x7ffa917739d0>
+objective = array([ 0.,  0., -1.])
+rows = array([[-1., -1.,  1.],
+       [ 1.,  1.,  1.],
+       [ 0.,  0.,  1.],
+       [-1.,  1.,  1.],
+       [ 1., -1.,  1.],
+       [-1.,  0.,  1.],
+       [ 1.,  0.,  1.],
+       [ 0., -1.,  1.],
+       [ 0.,  1.,  1.]])
+targets = array([1., 3., 2., 1., 4., 1., 4., 4., 2.]), layer = 1, neuron = 0
+side = <AffineBoundSide.LOWER: 'lower'>, iteration = 1
+
+    def _solve_master_lp(
+        self, objective: np.ndarray, rows: np.ndarray, targets: np.ndarray, *,
+        layer: int, neuron: int, side: AffineBoundSide, iteration: int,
+    ) -> np.ndarray:
+        """Solve one midpoint LP; keep failures observable and never certify them."""
+        options: dict[str, float | int] = {"threads": 1}
+        if self.deadline is not None:
+            options["time_limit"] = max(1e-4, self.deadline - time.perf_counter())
+        started = time.perf_counter()
+        # SciPy forwards this native HiGHS option but warns because its
+        # Python option registry does not list it. Keep every LP single-threaded.
+        with warnings.catch_warnings():
+            warnings.filterwarnings("ignore", message="Unrecognized options detected:.*threads.*", category=OptimizeWarning)
+            fitted = linprog(objective, A_ub=rows, b_ub=targets,
+                             bounds=[(None, None)] * len(objective), method="highs-ipm", options=options)
+        self.statistics.lp_seconds += time.perf_counter() - started
+        self.statistics.lp_solves += 1
+        _check_deadline(self.deadline)
+        if not fitted.success:
+            if self.on_failure is not None:
+                self.on_failure(IFLPFailure(layer, neuron, side, iteration, int(fitted.status),
+                                            str(fitted.message), objective.copy(), rows.copy(), targets.copy()))
+            if self.deadline is not None and fitted.status == 1:
+                raise IFAffineTimeout("direct IF master LP deadline exceeded")
+>           raise IFAffineLPError(f"direct IF master LP failed: {fitted.message}")
+E           snnverify.verification.if_affine.IFAffineLPError: direct IF master LP failed: (HiGHS Status 0: Not Set)
+
+code/snnverify/verification/if_affine.py:592: IFAffineLPError
+=============================== warnings summary ===============================
+../../opt/conda/lib/python3.11/site-packages/z3/z3core.py:5
+  /opt/conda/lib/python3.11/site-packages/z3/z3core.py:5: DeprecationWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html
+    import pkg_resources
+
+code/snnverify/datasets/loaders.py:14
+  /data/SNN-Verification-Optimization/code/snnverify/datasets/loaders.py:14: DeprecationWarning: The module snnverify.vendor.snntorch.spikevision is deprecated. For loading neuromorphic datasets, we recommend using the Tonic project: https://github.com/neuromorphs/tonic
+    from snnverify.vendor.snntorch.spikevision._utils import load_ATIS_bin
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED code/tests/test_if_direct_lp.py::test_cut_lp_matches_fully_enumerated_firing_graph_lp[weights0]
+FAILED code/tests/test_if_direct_lp.py::test_cut_lp_matches_fully_enumerated_firing_graph_lp[weights1]
+FAILED code/tests/test_if_direct_lp.py::test_cut_lp_matches_fully_enumerated_firing_graph_lp[weights2]
+FAILED code/tests/test_if_direct_lp.py::test_cut_lp_matches_fully_enumerated_firing_graph_lp[weights3]
+FAILED code/tests/test_if_direct_lp.py::test_cut_lp_matches_fully_enumerated_firing_graph_lp[weights4]
+FAILED code/tests/test_if_direct_lp.py::test_cut_lp_matches_fully_enumerated_firing_graph_lp[weights5]
+FAILED code/tests/test_if_direct_lp.py::test_cut_lp_matches_fully_enumerated_firing_graph_lp[weights6]
+FAILED code/tests/test_if_direct_lp.py::test_direct_lp_float_threshold_band_contains_canonical_neuron
+FAILED code/tests/test_if_direct_lp.py::test_lp_cache_preserves_certificates_for_irrelevant_late_inputs
+FAILED code/tests/test_if_direct_lp.py::test_direct_lp_backward_gap_cancels_shared_hidden_dependence
+FAILED code/tests/test_if_direct_lp.py::test_direct_lp_branches_match_complete_canonical_domain_and_report_progress
+FAILED code/tests/test_if_direct_lp.py::test_interior_point_solves_captured_mnist_simplex_failure[576-22-251]
+FAILED code/tests/test_if_direct_lp.py::test_interior_point_solves_captured_mnist_simplex_failure[1731-59-547]
+FAILED code/tests/test_if_linf.py::test_linf_lp_crown_and_all_branch_methods_match_exhaustive_forward[weights0]
+FAILED code/tests/test_if_linf.py::test_linf_lp_crown_and_all_branch_methods_match_exhaustive_forward[weights1]
+15 failed, 38 passed, 2 warnings in 6.96s

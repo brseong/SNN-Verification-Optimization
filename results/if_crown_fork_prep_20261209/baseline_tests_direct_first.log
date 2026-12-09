@@ -1,0 +1,12 @@
+.....................................................                    [100%]
+=============================== warnings summary ===============================
+../../opt/conda/lib/python3.11/site-packages/z3/z3core.py:5
+  /opt/conda/lib/python3.11/site-packages/z3/z3core.py:5: DeprecationWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html
+    import pkg_resources
+
+code/snnverify/datasets/loaders.py:14
+  /data/SNN-Verification-Optimization/code/snnverify/datasets/loaders.py:14: DeprecationWarning: The module snnverify.vendor.snntorch.spikevision is deprecated. For loading neuromorphic datasets, we recommend using the Tonic project: https://github.com/neuromorphs/tonic
+    from snnverify.vendor.snntorch.spikevision._utils import load_ATIS_bin
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+53 passed, 2 warnings in 10.85s
