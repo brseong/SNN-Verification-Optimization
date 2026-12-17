@@ -9,6 +9,7 @@ description = "Formal robustness verification for IF and continuous-time LIF TTF
 requires-python = ">=3.11"
 
 [project.optional-dependencies]
+if-affine = ["scipy>=1.11", "z3-solver>=4.8.16"]
 ettfs = ["torch>=2.3", "torchvision>=0.18", "numpy", "python-mnist", "tqdm"]
 ettfs-reference = ["spikingjelly @ git+https://github.com/fangwei123456/spikingjelly.git@95676af14965e3cd765e55d931db87a737205b5d"]
 
@@ -40,6 +41,13 @@ files = [
     "code/snnverify/training/ettfs_suite.py", "code/snnverify/experiments/ettfs.py",
     "code/snnverify/experiments/ettfs_results.py",
     "code/snnverify/verification/ettfs_bounds.py", "code/snnverify/verification/ettfs_bnb.py",
+    "code/snnverify/verification/if_affine.py",
+    "code/snnverify/verification/if_smt.py",
+    "code/snnverify/verification/if_bnb.py",
+    "code/snnverify/experiments/audits/if_affine.py",
+    "code/snnverify/experiments/audits/if_smt.py",
+    "code/snnverify/experiments/audits/if_affine_profile.py",
+    "code/snnverify/experiments/audits/if_affine_mnist.py",
 ]
 follow_imports = "skip"
 check_untyped_defs = true

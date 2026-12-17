@@ -15,7 +15,43 @@ Semantics match forward pass in utils/mnist_net.py:
   - Output has implicit synaptic delay 2 (earliest fire at t=2)
 """
 from __future__ import annotations
+from fractions import Fraction
+from math import fsum, inf, nextafter
+from typing import Sequence
 import numpy as np
+
+
+def if_voltage_roundoff_bounds(weights: Sequence[np.ndarray], steps: int) -> tuple[np.ndarray, ...]:
+    """Conservative absolute slack for bound arithmetic plus float64 forward.
+
+    Dot products, temporal sums, and the budget-DP path together use fewer
+    than eight times (fan-in + horizon + 1) additions per contribution path.
+    The gamma bound is evaluated upward; a subnormal allowance is included.
+    Compute once per fixed network and reuse at all search nodes.
+    """
+    margins = []
+    for matrix in weights:
+        dense = np.asarray(matrix, dtype=np.float64).reshape(matrix.shape[0], -1)
+        count = 8 * (dense.shape[1] + steps + 1)
+        if count >= 2**53 or not np.isfinite(dense).all():
+            raise ValueError("invalid weight matrix for the roundoff bound")
+        factor = nextafter(float(Fraction(count, 2**53 - count)), inf)
+        rows = []
+        for row in dense:
+            magnitude = nextafter(nextafter(fsum(abs(float(value)) for value in row), inf), inf)
+            rows.append(nextafter(magnitude * factor + count * float(np.nextafter(0., 1.)), inf))
+        margins.append(np.asarray(rows))
+    return tuple(margins)
+
+
+def _expand_voltage_bounds(
+    maximum: np.ndarray, minimum: np.ndarray, error: np.ndarray | None,
+) -> tuple[np.ndarray, np.ndarray]:
+    if error is None:
+        return maximum, minimum
+    if error.shape != (maximum.shape[0],) or np.any(error < 0) or not np.isfinite(error).all():
+        raise ValueError("invalid voltage roundoff margin")
+    return np.nextafter(maximum + error[:, None], np.inf), np.nextafter(minimum - error[:, None], -np.inf)
 
 
 # =============================================================================
@@ -57,6 +93,7 @@ def _compute_budgeted_s_h_bounds(
     w1: np.ndarray,
     num_steps: int,
     threshold: float,
+    *, voltage_error: np.ndarray | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Compute (s_h_min, s_h_max) via budget-coupled knapsack IBP.
 
@@ -115,6 +152,7 @@ def _compute_budgeted_s_h_bounds(
                 min_neg = np.zeros(n_hidden)
             V_h_min[:, t] -= min_pos + min_neg
 
+    V_h_max, V_h_min = _expand_voltage_bounds(V_h_max, V_h_min, voltage_error)
     return _spike_bounds_from_voltage(V_h_max, V_h_min, threshold, T, min_time=1)
 
 
@@ -126,11 +164,16 @@ def _check_robust_from_s_h(
     threshold: float,
     orig_pred: int,
     num_classes: int,
+    *, layer_bounds_return: list[tuple[np.ndarray, np.ndarray]] | None = None,
+    voltage_error: np.ndarray | None = None,
 ) -> bool:
     """Given (possibly-tightened) s_h bounds, check if output robustness follows."""
     T = num_steps
     V_o_max, V_o_min = _output_voltage_bounds(s_h_min, s_h_max, w2_flat, T, num_classes)
+    V_o_max, V_o_min = _expand_voltage_bounds(V_o_max, V_o_min, voltage_error)
     s_o_min, s_o_max = _spike_bounds_from_voltage(V_o_max, V_o_min, threshold, T, min_time=2)
+    if layer_bounds_return is not None:
+        layer_bounds_return.append((s_o_min.copy(), s_o_max.copy()))
     target_max = s_o_max[orig_pred]
     for o in range(num_classes):
         if o == orig_pred:
@@ -184,6 +227,8 @@ def ibp_prove_robust_multilayer(
     threshold: float,
     orig_pred: int,
     num_classes: int,
+    *, layer_bounds_return: list[tuple[np.ndarray, np.ndarray]] | None = None,
+    voltage_errors: Sequence[np.ndarray] | None = None,
 ) -> bool:
     """BC-IBP for multi-hidden-layer TTFS SNNs.
 
@@ -208,53 +253,77 @@ def ibp_prove_robust_multilayer(
     sound but progressively looser; use mainly as an existence proof of
     completeness preservation in the multi-hidden regime.
     """
+    if voltage_errors is not None and len(voltage_errors) != len(weights_list):
+        raise ValueError("voltage margin count differs from the network")
     s_h_min, s_h_max = _compute_budgeted_s_h_bounds(
         pixel_img, remaining_pixels, rem_neg, rem_pos,
         weights_list[0], num_steps, threshold,
+        voltage_error=voltage_errors[0] if voltage_errors is not None else None,
     )
-    # Propagate through hidden_1 -> ... -> hidden_L (exclude last weight which is to output).
-    n_layers_total = len(weights_list)  # = L_hidden + 1 (output)
-    for layer_idx in range(1, n_layers_total - 1):
-        w_layer = weights_list[layer_idx]
-        if w_layer.ndim == 3:
-            w_layer = w_layer[:, :, 0]  # (n_next, n_prev)
-        n_next = w_layer.shape[0]
-        V_max, V_min = _output_voltage_bounds(
-            s_h_min, s_h_max, w_layer, num_steps, n_next,
-        )
-        # Layer (layer_idx+1) lies at synaptic-delay (layer_idx+1) from input.
-        s_h_min, s_h_max = _spike_bounds_from_voltage(
-            V_max, V_min, threshold, num_steps, min_time=layer_idx + 1,
-        )
-        if np.any(s_h_min > s_h_max):
-            return True  # branch infeasible
-    # Final output check
-    w_out = weights_list[-1]
-    if w_out.ndim == 3:
-        w_out = w_out[:, :, 0]
-    return _check_robust_from_s_h(
-        s_h_min, s_h_max, w_out, num_steps, threshold, orig_pred, num_classes,
+    return _propagate_and_check_robust(
+        s_h_min, s_h_max, weights_list, num_steps, threshold, orig_pred, num_classes,
+        layer_bounds_return=layer_bounds_return, voltage_errors=voltage_errors,
+    )
+
+
+def ibp_prove_robust_box(
+    lower: np.ndarray, upper: np.ndarray, weights_list: Sequence[np.ndarray],
+    num_steps: int, threshold: float, orig_pred: int,
+    *, layer_bounds_return: list[tuple[np.ndarray, np.ndarray]] | None = None,
+    voltage_errors: Sequence[np.ndarray] | None = None,
+) -> bool:
+    """IF interval propagation for independent integer input-time intervals.
+
+    This first-layer calculation uses no shared budget, direction split or
+    knapsack. Later layers use the same propagation as budget-coupled IBP.
+    """
+    lo, hi = np.asarray(lower).reshape(-1), np.asarray(upper).reshape(-1)
+    if (len(weights_list) < 2 or lo.shape != hi.shape or not lo.size
+            or not np.isfinite(lo).all() or not np.isfinite(hi).all()
+            or np.any(lo != np.floor(lo)) or np.any(hi != np.floor(hi))
+            or np.any(lo < 0) or np.any(lo > hi) or np.any(hi >= num_steps)):
+        raise ValueError("invalid integer IF input intervals")
+    if voltage_errors is not None and len(voltage_errors) != len(weights_list):
+        raise ValueError("voltage margin count differs from the network")
+    first = np.asarray(weights_list[0]).reshape(weights_list[0].shape[0], -1)
+    if first.shape[1] != len(lo):
+        raise ValueError("IF input interval and weight dimensions differ")
+    maximum, minimum = _output_voltage_bounds(lo, hi, first, num_steps, len(first))
+    maximum, minimum = _expand_voltage_bounds(
+        maximum, minimum, voltage_errors[0] if voltage_errors is not None else None,
+    )
+    s_min, s_max = _spike_bounds_from_voltage(
+        maximum, minimum, threshold, num_steps, min_time=min(1, num_steps - 1),
+    )
+    return _propagate_and_check_robust(
+        s_min, s_max, weights_list, num_steps, threshold, orig_pred, weights_list[-1].shape[0],
+        layer_bounds_return=layer_bounds_return, voltage_errors=voltage_errors,
     )
 
 
 def _propagate_and_check_robust(
-    s_h1_min, s_h1_max, weights_list, num_steps, threshold, orig_pred, num_classes,
-):
-    """Propagate s_h1 bounds through layers 2+ and check output robustness.
-
-    Returns True iff the bounds prove robustness; False otherwise.
-    """
+    s_h1_min: np.ndarray, s_h1_max: np.ndarray, weights_list: Sequence[np.ndarray],
+    num_steps: int, threshold: float, orig_pred: int, num_classes: int,
+    *, layer_bounds_return: list[tuple[np.ndarray, np.ndarray]] | None = None,
+    voltage_errors: Sequence[np.ndarray] | None = None,
+) -> bool:
+    """Propagate first-hidden intervals through later layers and check argmin."""
     s_min, s_max = s_h1_min, s_h1_max
-    n_layers_total = len(weights_list)
-    for layer_idx in range(1, n_layers_total - 1):
+    if layer_bounds_return is not None:
+        layer_bounds_return.append((s_min.copy(), s_max.copy()))
+    for layer_idx in range(1, len(weights_list) - 1):
         w_layer = weights_list[layer_idx]
         if w_layer.ndim == 3:
             w_layer = w_layer[:, :, 0]
-        n_next = w_layer.shape[0]
-        V_max, V_min = _output_voltage_bounds(s_min, s_max, w_layer, num_steps, n_next)
-        s_min, s_max = _spike_bounds_from_voltage(
-            V_max, V_min, threshold, num_steps, min_time=layer_idx + 1,
+        V_max, V_min = _output_voltage_bounds(s_min, s_max, w_layer, num_steps, w_layer.shape[0])
+        V_max, V_min = _expand_voltage_bounds(
+            V_max, V_min, voltage_errors[layer_idx] if voltage_errors is not None else None,
         )
+        s_min, s_max = _spike_bounds_from_voltage(
+            V_max, V_min, threshold, num_steps, min_time=min(layer_idx + 1, num_steps - 1),
+        )
+        if layer_bounds_return is not None:
+            layer_bounds_return.append((s_min.copy(), s_max.copy()))
         if np.any(s_min > s_max):
             return True
     w_out = weights_list[-1]
@@ -262,6 +331,8 @@ def _propagate_and_check_robust(
         w_out = w_out[:, :, 0]
     return _check_robust_from_s_h(
         s_min, s_max, w_out, num_steps, threshold, orig_pred, num_classes,
+        layer_bounds_return=layer_bounds_return,
+        voltage_error=voltage_errors[-1] if voltage_errors is not None else None,
     )
 
 
