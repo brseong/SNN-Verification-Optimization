@@ -1043,7 +1043,6 @@ def _fit_time_shift_batch(weights: np.ndarray, lower: np.ndarray, upper: np.ndar
     tau_high = np.minimum(last - delay, terminal - delay - 1)
     kappa = last - delay - 1
     width = last - first
-    single = (tau_high == tau_low) & (width > 0)
     # Inputs with a known time are not relaxed one by one: their summed
     # contribution is a known function of the instant, bounded by one line.
     known_input = lower == upper
@@ -1092,15 +1091,20 @@ def _fit_time_shift_batch(weights: np.ndarray, lower: np.ndarray, upper: np.ndar
         for _ in range(5):
             slopes = np.where(selected, slopes_all, 0.)
             shift = np.sum(np.where(selected & ~through_weight, slopes, 0.), axis=1)
-            # Known-time line: the candidate whose voltage line reaches the threshold
-            # latest (lower plane) or earliest (upper plane) at the reference input.
+            # Known-time line: the candidate whose plane is best at the reference input.
             rest_total = np.sum(slopes, axis=1) + drift
+            side_slopes = sign * slopes
+            reach = np.sum(np.maximum(side_slopes * lower[None, :], side_slopes * upper[None, :]), axis=1)
             with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
                 totals = rest_total[:, None] + known_slopes
                 levels = (fixed + shift)[:, None] + known_levels + totals * anchor[:, None]
-                crossings = anchor[:, None] + (theta[:, None] - levels + (slopes @ reference)[:, None]) / totals
-                scores = np.where(live & (totals > 1e-9 * (np.abs(rest_total)[:, None] + np.abs(known_slopes)))
-                                  & np.isfinite(crossings), -sign * crossings, np.inf)
+                gaps = sign * (theta[:, None] - levels)
+                steep = totals > 1e-9 * (np.abs(rest_total)[:, None] + np.abs(known_slopes))
+                largest = gaps + reach[:, None]
+                factor = np.where(largest > 0, width[:, None] / largest, 0.)
+                factor = np.where(steep, np.minimum(1 / totals, factor), 0.)
+                gains = factor * (gaps + (side_slopes @ reference)[:, None])
+                scores = np.where(live & steep & np.isfinite(gains), -gains, np.inf)
             fallback = ~np.any(np.isfinite(scores), axis=1)
             scores[fallback, 0] = 0.
             picked = np.argmin(scores, axis=1)
@@ -1121,12 +1125,11 @@ def _fit_time_shift_batch(weights: np.ndarray, lower: np.ndarray, upper: np.ndar
             gap_max = gap_zero + 2 * error_level + np.sum(products, axis=1)
             gap_max = gap_max + _float_error(np.sum(np.abs(products), axis=1) + np.abs(gap_zero), columns + 6)
             sloped = (total - error_a > 0) & (total > 1e-9 * magnitude_a)
-            usable = (width > 0) & (gap_max > 0) & (sloped | single)
+            usable = (width > 0) & (gap_max > 0) & sloped
             with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
                 by_width = np.nextafter(width / np.nextafter(gap_max, np.inf), 0.)
                 by_slope = np.nextafter(1 / np.nextafter(total + error_a, np.inf), 0.)
-                # With one instant in the window only the chord between the two outcomes matters.
-                sigma = np.where(single, by_width, np.minimum(by_slope, by_width))
+                sigma = np.minimum(by_slope, by_width)
             sigma = np.where(usable, sigma, 0.)
             plane = _FloatPlanes(sign * sigma[:, None] * gap_slopes, edge + sign * sigma * gap_zero)
             magnitude = sigma * (terminal * magnitude_a + np.abs(gap_zero)) + terminal + 1

@@ -1294,7 +1294,7 @@ LIF is not implemented in this SMT backend. Its input-gap dependence,
 Lambert W crossings, silence and deadline semantics cannot be replaced by
 the integer IF encoding.
 
-## TIME_SHIFT root comparison (2026-12-16)
+## TIME_SHIFT root comparison (2026-12-19)
 
 The translating-line relaxation [[if-time-shift]] does not certify more root cases than box IBP on MNIST IF L-infinity boxes, and is roughly level with TIME_GRID.
 
@@ -1306,25 +1306,48 @@ Setting: historical MNIST IF network 784-100-100-10, five bins, threshold 100. T
 | 10 | 2 | 82 | 81 | 82 | 79 | 82 |
 | 20 | 1 | 68 | 66 | 67 | 62 | 67 |
 | 20 | 2 | 62 | 61 | 62 | 59 | 62 |
-| 40 | 1 | 43 | 42 | 43 | 38 | 42 |
+| 40 | 1 | 43 | 42 | 43 | 38 | 43 |
 | 40 | 2 | 40 | 39 | 37 | 40 | 38 |
 | 80 | 1 | 12 | 12 | 12 | 11 | 12 |
 | 80 | 2 | 8 | 8 | 7 | 8 | 6 |
-| 160 | 1 | 1 | 1 | 0 | 1 | 0 |
+| 160 | 1 | 1 | 1 | 1 | 1 | 0 |
 | 160 | 2 | 0 | 0 | 0 | 0 | 0 |
-| total of 1000 | | 400 | 391 | 394 | 375 | 393 |
+| total of 1000 | | 400 | 391 | 395 | 375 | 394 |
 
 Entries are certified domains out of 100. "+ IBP boxes" passes the box-IBP layer intervals as `layer_intervals`; without them each method derives its own boxes by back-substitution.
 
-- Neither CROWN variant certifies a domain that box IBP misses (0 of 1000 for both). Box IBP certifies 6 that TIME_SHIFT misses and 9 that TIME_GRID misses.
-- TIME_SHIFT against TIME_GRID, own boxes: 8 domains only TIME_SHIFT, 5 only TIME_GRID. The weakest competitor margin is better in 198 domains, equal in 415 and worse in 387; mean difference -0.175 bins.
-- With IBP boxes: 25 only TIME_SHIFT, 7 only TIME_GRID; margin better in 237, equal in 414, worse in 349; mean difference +0.076 bins.
+- Neither CROWN variant certifies a domain that box IBP misses (0 of 1000 for both). Box IBP certifies 5 that TIME_SHIFT misses and 9 that TIME_GRID misses.
+- TIME_SHIFT against TIME_GRID, own boxes: 8 domains only TIME_SHIFT, 4 only TIME_GRID. The weakest competitor margin is better in 190 domains, equal in 413 and worse in 397; mean difference -0.167 bins.
+- With IBP boxes: 25 only TIME_SHIFT, 6 only TIME_GRID; margin better in 230, equal in 414, worse in 356; mean difference +0.069 bins.
 - TIME_SHIFT is tighter where few pixels are free and looser at 80 and 160 free pixels, where firing windows are wide and the fixed-slope lines flatten.
-- Mean seconds per root: box IBP 0.001, TIME_GRID 0.064, TIME_SHIFT 0.117 (two fits per layer), TIME_GRID with IBP boxes 0.028, TIME_SHIFT with IBP boxes 0.026.
+- Mean seconds per root on an otherwise idle machine (first run, 2026-12-16): box IBP 0.001, TIME_GRID 0.064, TIME_SHIFT 0.117 (two fits per layer), TIME_GRID with IBP boxes 0.028, TIME_SHIFT with IBP boxes 0.026. The seconds stored in `rows.json` come from the 2026-12-19 rerun, which shared the machine with seven other jobs and is about 3.5 times slower across all methods.
+- A variant that fitted a slope-free chord when the firing window holds a single instant dropped TIME_SHIFT to 369 of 1000: the chord is tighter at the box centre but falls further below the window elsewhere in the box, which hurts after back-substitution. It was removed.
 
 Soundness checks: exhaustive integer enumeration of 400 single neurons and 150 three-layer L-infinity networks found no violated plane, interval or certificate; `code/tests/test_if_time_shift.py` keeps a reduced version.
 
 Reproduce with `python -m snnverify.experiments.audits.if_time_shift --samples 100` from `code/`. Artifacts: `results/if_time_shift_20261216/rows.json` and `summary.json`. DIRECT_LP was not run in this comparison.
+
+## TIME_SHIFT on ETTFS MNIST MLPs (2026-12-19)
+
+On the ETTFS-trained deep MNIST MLPs the time-shift CROWN certificate equals box IBP on every root domain: same certified set, same margin, same unstable-neuron counts.
+
+Setting: paper-mode fused ETTFS MLPs (`models/ettfs/ettfs_mnist_mlp_*/verification/fused_paper.pt`), TTFS input coding, threshold 1, per-step bias, non-strict firing, same-bin transmission, earliest-spike decoder. The verifier is `code/snnverify/verification/ettfs_affine.py`, which reuses the time-shift fit with `delay=0`, a bias ramp and `strict=False`, refits twice and intersects with the box. For each of 100 correctly classified test images, 10, 20, 40, 80, 160, 320 or 784 random pixels are freed by an L-infinity radius of 1 or 2: 1400 root domains per model, 30 random replays each. No certified domain has a replayed counterexample.
+
+| model (bins, hidden) | box IBP | TIME_SHIFT CROWN | CROWN only | margin better | replayed counterexample |
+|---|---|---|---|---|---|
+| q5, 100x100 | 415 | 415 | 0 | 0 | 204 |
+| q5, 200x200 | 374 | 374 | 0 | 0 | 183 |
+| q5, 200x200x200 | 191 | 191 | 0 | 0 | 202 |
+| q5, 200x5 | 95 | 95 | 0 | 0 | 208 |
+| q16, 200x200 | 301 | 301 | 0 | 0 | 178 |
+| q16, 200x200x200 | 174 | 174 | 0 | 0 | 230 |
+| q16, 200x5 | 148 | 148 | 0 | 0 | 284 |
+
+- Certified counts fall with depth because unstable neurons multiply layer by layer. With 10 free pixels at radius 1, the mean unstable count per hidden layer of the q5 five-hidden-layer model is 13.1, 39.9, 85.2, 130.0, 154.8 of 200.
+- The planes add nothing because the ETTFS voltage is not monotone in time (late inhibition) and the firing windows of unstable neurons span almost all bins, so one line in time rarely gives a non-constant plane; in a probe, 1 or 2 of 25 unstable first-layer neurons received one.
+- The verifier's reference execution agrees with `forward_numpy` on 200 of 200 samples of the q5 three-hidden-layer model. Exhaustive small-network checks are in `code/tests/test_ettfs_affine.py`.
+
+Reproduce with `python -m snnverify.experiments.audits.ettfs_time_shift --model ettfs_mnist_mlp_q5_h200x200 --output ../results/ettfs_time_shift_20261216/q5_h200x200` from `code/`. Artifacts: `results/ettfs_time_shift_20261216/<model>/rows.json` and `summary.json`.
 
 ## Model-quality and scope caveats
 

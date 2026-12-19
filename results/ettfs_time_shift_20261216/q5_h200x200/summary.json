@@ -20,7 +20,7 @@
    46.3,
    0.9
   ],
-  "mean_seconds": 0.209
+  "mean_seconds": 0.952
  },
  {
   "free": 10,
@@ -43,7 +43,7 @@
    66.4,
    2.6
   ],
-  "mean_seconds": 0.222
+  "mean_seconds": 1.056
  },
  {
   "free": 20,
@@ -66,7 +66,7 @@
    82.8,
    4.1
   ],
-  "mean_seconds": 0.219
+  "mean_seconds": 0.994
  },
  {
   "free": 20,
@@ -89,7 +89,7 @@
    107.2,
    7.6
   ],
-  "mean_seconds": 0.235
+  "mean_seconds": 1.042
  },
  {
   "free": 40,
@@ -112,7 +112,7 @@
    127.6,
    9.0
   ],
-  "mean_seconds": 0.233
+  "mean_seconds": 0.983
  },
  {
   "free": 40,
@@ -135,7 +135,7 @@
    147.8,
    9.8
   ],
-  "mean_seconds": 0.237
+  "mean_seconds": 1.071
  },
  {
   "free": 80,
@@ -158,7 +158,7 @@
    173.0,
    10.0
   ],
-  "mean_seconds": 0.238
+  "mean_seconds": 1.002
  },
  {
   "free": 80,
@@ -181,7 +181,7 @@
    181.9,
    10.0
   ],
-  "mean_seconds": 0.229
+  "mean_seconds": 1.085
  },
  {
   "free": 160,
@@ -204,7 +204,7 @@
    197.6,
    10.0
   ],
-  "mean_seconds": 0.237
+  "mean_seconds": 0.962
  },
  {
   "free": 160,
@@ -227,7 +227,7 @@
    199.0,
    10.0
   ],
-  "mean_seconds": 0.221
+  "mean_seconds": 1.01
  },
  {
   "free": 320,
@@ -250,7 +250,7 @@
    200.0,
    10.0
   ],
-  "mean_seconds": 0.233
+  "mean_seconds": 0.927
  },
  {
   "free": 320,
@@ -273,7 +273,7 @@
    200.0,
    10.0
   ],
-  "mean_seconds": 0.217
+  "mean_seconds": 0.986
  },
  {
   "free": 784,
@@ -296,7 +296,7 @@
    200.0,
    10.0
   ],
-  "mean_seconds": 0.209
+  "mean_seconds": 0.883
  },
  {
   "free": 784,
@@ -319,6 +319,6 @@
    200.0,
    10.0
   ],
-  "mean_seconds": 0.201
+  "mean_seconds": 0.878
  }
 ]

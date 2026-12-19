@@ -13,7 +13,7 @@
    6.3,
    0.46
   ],
-  "mean_seconds": 0.0009
+  "mean_seconds": 0.0059
  },
  {
   "free": 10,
@@ -29,7 +29,7 @@
    6.69,
    0.51
   ],
-  "mean_seconds": 0.0493
+  "mean_seconds": 0.2337
  },
  {
   "free": 10,
@@ -37,15 +37,15 @@
   "method": "time_shift",
   "cases": 100,
   "witnessed": 7,
-  "proved": 78,
+  "proved": 84,
   "errors": 0,
-  "mean_minimum_margin": 0.2941,
+  "mean_minimum_margin": 0.5552,
   "mean_unstable_per_layer": [
    2.59,
-   6.31,
-   0.49
+   6.36,
+   0.46
   ],
-  "mean_seconds": 0.0949
+  "mean_seconds": 0.4268
  },
  {
   "free": 10,
@@ -61,7 +61,7 @@
    6.3,
    0.46
   ],
-  "mean_seconds": 0.0218
+  "mean_seconds": 0.1071
  },
  {
   "free": 10,
@@ -69,15 +69,15 @@
   "method": "time_shift+ibp",
   "cases": 100,
   "witnessed": 7,
-  "proved": 79,
+  "proved": 84,
   "errors": 0,
-  "mean_minimum_margin": 0.2816,
+  "mean_minimum_margin": 0.5463,
   "mean_unstable_per_layer": [
    2.59,
    6.3,
    0.46
   ],
-  "mean_seconds": 0.0221
+  "mean_seconds": 0.1163
  },
  {
   "free": 10,
@@ -93,7 +93,7 @@
    8.98,
    0.51
   ],
-  "mean_seconds": 0.0009
+  "mean_seconds": 0.0051
  },
  {
   "free": 10,
@@ -109,7 +109,7 @@
    9.03,
    0.55
   ],
-  "mean_seconds": 0.0484
+  "mean_seconds": 0.2151
  },
  {
   "free": 10,
@@ -117,15 +117,15 @@
   "method": "time_shift",
   "cases": 100,
   "witnessed": 10,
-  "proved": 78,
+  "proved": 82,
   "errors": 0,
-  "mean_minimum_margin": 0.3041,
+  "mean_minimum_margin": 0.4915,
   "mean_unstable_per_layer": [
    8.66,
-   9.02,
-   0.55
+   9.03,
+   0.52
   ],
-  "mean_seconds": 0.0951
+  "mean_seconds": 0.4352
  },
  {
   "free": 10,
@@ -141,7 +141,7 @@
    8.98,
    0.51
   ],
-  "mean_seconds": 0.0219
+  "mean_seconds": 0.1047
  },
  {
   "free": 10,
@@ -149,15 +149,15 @@
   "method": "time_shift+ibp",
   "cases": 100,
   "witnessed": 10,
-  "proved": 77,
+  "proved": 82,
   "errors": 0,
-  "mean_minimum_margin": 0.2108,
+  "mean_minimum_margin": 0.4783,
   "mean_unstable_per_layer": [
    8.66,
    8.98,
    0.51
   ],
-  "mean_seconds": 0.0227
+  "mean_seconds": 0.1221
  },
  {
   "free": 20,
@@ -173,7 +173,7 @@
    11.88,
    1.12
   ],
-  "mean_seconds": 0.0009
+  "mean_seconds": 0.0057
  },
  {
   "free": 20,
@@ -189,7 +189,7 @@
    12.47,
    1.17
   ],
-  "mean_seconds": 0.0494
+  "mean_seconds": 0.2225
  },
  {
   "free": 20,
@@ -197,15 +197,15 @@
   "method": "time_shift",
   "cases": 100,
   "witnessed": 7,
-  "proved": 64,
+  "proved": 67,
   "errors": 0,
-  "mean_minimum_margin": -0.1465,
+  "mean_minimum_margin": 0.249,
   "mean_unstable_per_layer": [
    4.91,
-   11.94,
-   1.16
+   11.92,
+   1.12
   ],
-  "mean_seconds": 0.0961
+  "mean_seconds": 0.4589
  },
  {
   "free": 20,
@@ -221,7 +221,7 @@
    11.88,
    1.12
   ],
-  "mean_seconds": 0.0229
+  "mean_seconds": 0.114
  },
  {
   "free": 20,
@@ -229,15 +229,15 @@
   "method": "time_shift+ibp",
   "cases": 100,
   "witnessed": 7,
-  "proved": 63,
+  "proved": 67,
   "errors": 0,
-  "mean_minimum_margin": -0.2187,
+  "mean_minimum_margin": 0.2255,
   "mean_unstable_per_layer": [
    4.91,
    11.88,
    1.12
   ],
-  "mean_seconds": 0.0231
+  "mean_seconds": 0.1219
  },
  {
   "free": 20,
@@ -253,7 +253,7 @@
    16.69,
    1.38
   ],
-  "mean_seconds": 0.0009
+  "mean_seconds": 0.0055
  },
  {
   "free": 20,
@@ -269,7 +269,7 @@
    16.69,
    1.39
   ],
-  "mean_seconds": 0.0494
+  "mean_seconds": 0.2135
  },
  {
   "free": 20,
@@ -277,15 +277,15 @@
   "method": "time_shift",
   "cases": 100,
   "witnessed": 9,
-  "proved": 59,
+  "proved": 62,
   "errors": 0,
-  "mean_minimum_margin": -0.2414,
+  "mean_minimum_margin": -0.0096,
   "mean_unstable_per_layer": [
    16.37,
-   16.72,
-   1.42
+   16.71,
+   1.38
   ],
-  "mean_seconds": 0.096
+  "mean_seconds": 0.4454
  },
  {
   "free": 20,
@@ -301,7 +301,7 @@
    16.69,
    1.38
   ],
-  "mean_seconds": 0.0219
+  "mean_seconds": 0.0992
  },
  {
   "free": 20,
@@ -309,15 +309,15 @@
   "method": "time_shift+ibp",
   "cases": 100,
   "witnessed": 9,
-  "proved": 58,
+  "proved": 62,
   "errors": 0,
-  "mean_minimum_margin": -0.4133,
+  "mean_minimum_margin": 0.0481,
   "mean_unstable_per_layer": [
    16.37,
    16.69,
    1.38
   ],
-  "mean_seconds": 0.0244
+  "mean_seconds": 0.1211
  },
  {
   "free": 40,
@@ -333,7 +333,7 @@
    19.73,
    2.37
   ],
-  "mean_seconds": 0.0009
+  "mean_seconds": 0.0056
  },
  {
   "free": 40,
@@ -349,7 +349,7 @@
    20.17,
    2.41
   ],
-  "mean_seconds": 0.0503
+  "mean_seconds": 0.2138
  },
  {
   "free": 40,
@@ -357,15 +357,15 @@
   "method": "time_shift",
   "cases": 100,
   "witnessed": 14,
-  "proved": 39,
+  "proved": 43,
   "errors": 0,
-  "mean_minimum_margin": -0.9665,
+  "mean_minimum_margin": -0.3934,
   "mean_unstable_per_layer": [
    8.81,
-   19.92,
-   2.4
+   19.94,
+   2.37
   ],
-  "mean_seconds": 0.0985
+  "mean_seconds": 0.451
  },
  {
   "free": 40,
@@ -381,7 +381,7 @@
    19.73,
    2.37
   ],
-  "mean_seconds": 0.0219
+  "mean_seconds": 0.1036
  },
  {
   "free": 40,
@@ -389,15 +389,15 @@
   "method": "time_shift+ibp",
   "cases": 100,
   "witnessed": 14,
-  "proved": 37,
+  "proved": 43,
   "errors": 0,
-  "mean_minimum_margin": -1.2498,
+  "mean_minimum_margin": -0.3662,
   "mean_unstable_per_layer": [
    8.81,
    19.73,
    2.37
   ],
-  "mean_seconds": 0.0244
+  "mean_seconds": 0.1237
  },
  {
   "free": 40,
@@ -413,7 +413,7 @@
    27.18,
    2.88
   ],
-  "mean_seconds": 0.0009
+  "mean_seconds": 0.0055
  },
  {
   "free": 40,
@@ -429,7 +429,7 @@
    27.2,
    2.94
   ],
-  "mean_seconds": 0.0493
+  "mean_seconds": 0.2204
  },
  {
   "free": 40,
@@ -437,15 +437,15 @@
   "method": "time_shift",
   "cases": 100,
   "witnessed": 13,
-  "proved": 35,
+  "proved": 37,
   "errors": 0,
-  "mean_minimum_margin": -0.8893,
+  "mean_minimum_margin": -0.6473,
   "mean_unstable_per_layer": [
    28.07,
    27.59,
-   3.06
+   2.99
   ],
-  "mean_seconds": 0.1017
+  "mean_seconds": 0.4905
  },
  {
   "free": 40,
@@ -461,7 +461,7 @@
    27.18,
    2.88
   ],
-  "mean_seconds": 0.0219
+  "mean_seconds": 0.1005
  },
  {
   "free": 40,
@@ -469,15 +469,15 @@
   "method": "time_shift+ibp",
   "cases": 100,
   "witnessed": 13,
-  "proved": 35,
+  "proved": 38,
   "errors": 0,
-  "mean_minimum_margin": -1.0385,
+  "mean_minimum_margin": -0.6397,
   "mean_unstable_per_layer": [
    28.07,
    27.18,
    2.88
   ],
-  "mean_seconds": 0.0258
+  "mean_seconds": 0.1298
  },
  {
   "free": 80,
@@ -493,7 +493,7 @@
    40.97,
    6.58
   ],
-  "mean_seconds": 0.0009
+  "mean_seconds": 0.0063
  },
  {
   "free": 80,
@@ -509,7 +509,7 @@
    41.35,
    6.59
   ],
-  "mean_seconds": 0.0496
+  "mean_seconds": 0.2223
  },
  {
   "free": 80,
@@ -517,15 +517,15 @@
   "method": "time_shift",
   "cases": 100,
   "witnessed": 25,
-  "proved": 8,
+  "proved": 12,
   "errors": 0,
-  "mean_minimum_margin": -2.5403,
+  "mean_minimum_margin": -1.7844,
   "mean_unstable_per_layer": [
    17.82,
    41.17,
-   6.64
+   6.61
   ],
-  "mean_seconds": 0.1041
+  "mean_seconds": 0.458
  },
  {
   "free": 80,
@@ -541,7 +541,7 @@
    40.97,
    6.58
   ],
-  "mean_seconds": 0.022
+  "mean_seconds": 0.0987
  },
  {
   "free": 80,
@@ -549,15 +549,15 @@
   "method": "time_shift+ibp",
   "cases": 100,
   "witnessed": 25,
-  "proved": 9,
+  "proved": 12,
   "errors": 0,
-  "mean_minimum_margin": -3.429,
+  "mean_minimum_margin": -1.9989,
   "mean_unstable_per_layer": [
    17.82,
    40.97,
    6.58
   ],
-  "mean_seconds": 0.0266
+  "mean_seconds": 0.1256
  },
  {
   "free": 80,
@@ -573,7 +573,7 @@
    52.16,
    7.54
   ],
-  "mean_seconds": 0.0009
+  "mean_seconds": 0.0061
  },
  {
   "free": 80,
@@ -589,7 +589,7 @@
    52.16,
    7.54
   ],
-  "mean_seconds": 0.0497
+  "mean_seconds": 0.2204
  },
  {
   "free": 80,
@@ -599,13 +599,13 @@
   "witnessed": 25,
   "proved": 7,
   "errors": 0,
-  "mean_minimum_margin": -1.9194,
+  "mean_minimum_margin": -1.7745,
   "mean_unstable_per_layer": [
    47.44,
-   53.17,
-   7.66
+   53.2,
+   7.64
   ],
-  "mean_seconds": 0.1007
+  "mean_seconds": 0.451
  },
  {
   "free": 80,
@@ -621,7 +621,7 @@
    52.16,
    7.54
   ],
-  "mean_seconds": 0.022
+  "mean_seconds": 0.0997
  },
  {
   "free": 80,
@@ -629,15 +629,15 @@
   "method": "time_shift+ibp",
   "cases": 100,
   "witnessed": 25,
-  "proved": 5,
+  "proved": 6,
   "errors": 0,
-  "mean_minimum_margin": -2.3793,
+  "mean_minimum_margin": -1.936,
   "mean_unstable_per_layer": [
    47.44,
    52.16,
    7.54
   ],
-  "mean_seconds": 0.0276
+  "mean_seconds": 0.1378
  },
  {
   "free": 160,
@@ -653,7 +653,7 @@
    71.51,
    9.59
   ],
-  "mean_seconds": 0.0009
+  "mean_seconds": 0.0062
  },
  {
   "free": 160,
@@ -669,7 +669,7 @@
    71.81,
    9.59
   ],
-  "mean_seconds": 0.0497
+  "mean_seconds": 0.2147
  },
  {
   "free": 160,
@@ -679,13 +679,13 @@
   "witnessed": 35,
   "proved": 1,
   "errors": 0,
-  "mean_minimum_margin": -2.2286,
+  "mean_minimum_margin": -2.0647,
   "mean_unstable_per_layer": [
    33.42,
-   71.82,
-   9.59
+   71.85,
+   9.6
   ],
-  "mean_seconds": 0.1059
+  "mean_seconds": 0.5069
  },
  {
   "free": 160,
@@ -701,7 +701,7 @@
    71.51,
    9.59
   ],
-  "mean_seconds": 0.022
+  "mean_seconds": 0.0997
  },
  {
   "free": 160,
@@ -711,13 +711,13 @@
   "witnessed": 35,
   "proved": 0,
   "errors": 0,
-  "mean_minimum_margin": -3.3269,
+  "mean_minimum_margin": -2.6008,
   "mean_unstable_per_layer": [
    33.42,
    71.51,
    9.59
   ],
-  "mean_seconds": 0.0278
+  "mean_seconds": 0.1356
  },
  {
   "free": 160,
@@ -733,7 +733,7 @@
    82.55,
    9.9
   ],
-  "mean_seconds": 0.0009
+  "mean_seconds": 0.0062
  },
  {
   "free": 160,
@@ -749,7 +749,7 @@
    82.55,
    9.9
   ],
-  "mean_seconds": 0.0496
+  "mean_seconds": 0.2241
  },
  {
   "free": 160,
@@ -759,13 +759,13 @@
   "witnessed": 36,
   "proved": 0,
   "errors": 0,
-  "mean_minimum_margin": -1.228,
+  "mean_minimum_margin": -1.2357,
   "mean_unstable_per_layer": [
    69.98,
-   83.16,
+   83.2,
    9.93
   ],
-  "mean_seconds": 0.1033
+  "mean_seconds": 0.502
  },
  {
   "free": 160,
@@ -781,7 +781,7 @@
    82.55,
    9.9
   ],
-  "mean_seconds": 0.022
+  "mean_seconds": 0.1036
  },
  {
   "free": 160,
@@ -791,12 +791,12 @@
   "witnessed": 36,
   "proved": 0,
   "errors": 0,
-  "mean_minimum_margin": -1.2787,
+  "mean_minimum_margin": -1.278,
   "mean_unstable_per_layer": [
    69.98,
    82.55,
    9.9
   ],
-  "mean_seconds": 0.027
+  "mean_seconds": 0.1418
  }
 ]
