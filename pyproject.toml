@@ -10,6 +10,7 @@ requires-python = ">=3.11"
 
 [project.optional-dependencies]
 if-affine = ["scipy>=1.11", "z3-solver>=4.8.16"]
+if-gurobi = ["gurobipy>=14"]
 ettfs = ["torch>=2.3", "torchvision>=0.18", "numpy", "python-mnist", "tqdm"]
 ettfs-reference = ["spikingjelly @ git+https://github.com/fangwei123456/spikingjelly.git@95676af14965e3cd765e55d931db87a737205b5d"]
 
@@ -43,9 +44,11 @@ files = [
     "code/snnverify/verification/ettfs_bounds.py", "code/snnverify/verification/ettfs_bnb.py",
     "code/snnverify/verification/if_affine.py",
     "code/snnverify/verification/if_smt.py",
+    "code/snnverify/verification/if_incremental.py",
     "code/snnverify/verification/if_bnb.py",
     "code/snnverify/experiments/audits/if_affine.py",
     "code/snnverify/experiments/audits/if_smt.py",
+    "code/snnverify/experiments/audits/if_incremental.py",
     "code/snnverify/experiments/audits/if_affine_profile.py",
     "code/snnverify/experiments/audits/if_affine_mnist.py",
 ]

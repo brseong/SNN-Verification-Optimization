@@ -109,6 +109,7 @@ def verify_if_branch_and_bound(
     guard_roundoff: bool = False,
     on_progress: Callable[[IFBranchProgress], None] | None = None,
     on_lp_failure: Callable[[IFLPFailure], None] | None = None,
+    optimizer: IFNeuronAffineOptimizer | None = None,
 ) -> IFBranchResult:
     """Use the selected certificate(s) at every node of the same input DFS.
 
@@ -126,6 +127,8 @@ def verify_if_branch_and_bound(
     if method not in allowed:
         raise ValueError("IF interval method does not match the input norm")
     uses_crown = method not in (IFBranchMethod.BC_IBP, IFBranchMethod.IBP)
+    if uses_crown and relaxation is IFAffineRelaxation.INCREMENTAL and optimizer is None:
+        raise ValueError("incremental IF bounds require an explicit optimizer")
     if timeout is not None and (not math.isfinite(timeout) or timeout <= 0):
         raise ValueError("timeout must be positive and finite")
     if len(weights) < 2:
@@ -169,12 +172,12 @@ def verify_if_branch_and_bound(
                                          result.crown_prunes, lp, result.ibp_prunes, smt))
             last_progress = now
 
-    optimizer: IFNeuronAffineOptimizer | None = None
-
     def emit_smt_progress(progress: IFSMTProgress) -> None:
         emit_progress(smt=progress)
 
-    if uses_crown and relaxation is IFAffineRelaxation.DIRECT_LP:
+    if optimizer is not None:
+        pass  # a caller-supplied optimizer keeps its own statistics and deadline
+    elif uses_crown and relaxation is IFAffineRelaxation.DIRECT_LP:
         lp_optimizer = IFDirectLPOptimizer(deadline=started + timeout if timeout is not None else None,
                                            on_progress=emit_progress, on_failure=on_lp_failure)
         optimizer = lp_optimizer
@@ -208,7 +211,8 @@ def verify_if_branch_and_bound(
             result.bc_ibp_calls += 1
         bc_proved = uses_bc
         collect_intervals = method in (IFBranchMethod.BC_IBP_CROWN, IFBranchMethod.IBP_CROWN) and relaxation in (
-            IFAffineRelaxation.TIME_GRID, IFAffineRelaxation.DIRECT_LP, IFAffineRelaxation.DIRECT_SMT)
+            IFAffineRelaxation.TIME_GRID, IFAffineRelaxation.DIRECT_LP, IFAffineRelaxation.DIRECT_SMT,
+            IFAffineRelaxation.INCREMENTAL)
         union_minima: list[np.ndarray] = []
         union_maxima: list[np.ndarray] = []
         for negative in range(node.remaining_budget + 1) if uses_bc else ():

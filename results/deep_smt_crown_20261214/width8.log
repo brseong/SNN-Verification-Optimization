@@ -1,0 +1,7 @@
+random_signed_w8_m00_h1_d1: oracle 1 bc_ibp 0 crown_old - smt_crown 0 (alone 0) gain 0.000 | bc 0.002s smt 1.9s fits 6 timeouts 0 | replay 18 checks 0 violations
+random_signed_w8_m00_h1_d2: oracle 1 bc_ibp 0 crown_old - smt_crown 0 (alone 0) gain 0.000 | bc 0.003s smt 10.8s fits 12 timeouts 0 | replay 161 checks 0 violations
+random_signed_w8_m00_h3_d1: oracle 1 bc_ibp 0 crown_old - smt_crown 0 (alone 0) gain 0.000 | bc 0.002s smt 36.0s fits 48 timeouts 0 | replay 18 checks 0 violations
+random_signed_w8_m00_h3_d2: oracle 1 bc_ibp 0 crown_old - smt_crown 0 (alone 0) gain 0.000 | bc 0.003s smt 187.2s fits 102 timeouts 6 | replay 161 checks 0 violations
+random_signed_w8_m00_h7_d1: oracle 1 bc_ibp 0 crown_old - smt_crown 0 (alone 0) gain 0.000 | bc 0.002s smt 172.6s fits 105 timeouts 7 | replay 18 checks 0 violations
+random_signed_w8_m00_h7_d2: oracle 1 bc_ibp 0 crown_old - smt_crown 0 (alone 0) gain 0.000 | bc 0.003s smt 659.3s fits 266 timeouts 34 | replay 161 checks 0 violations
+random_signed_w8_m00_h15_d1: oracle 1 bc_ibp 0 crown_old - smt_crown 0 (alone 0) gain 0.000 | bc 0.003s smt 584.5s fits 197 timeouts 43 | replay 18 checks 0 violations

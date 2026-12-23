@@ -1,6 +1,7 @@
 # Datasets and trained weights
 data/
 models/
+!code/snnverify/models/
 Models/
 *.pth
 **/*.zip
@@ -44,3 +45,7 @@ src/
 /log.zip
 /out.pdf
 /PertExample.pdf
+.lat-build
+.claude
+.mcp.json
+.codex

@@ -1216,6 +1216,135 @@ LIF is not implemented in this SMT backend. Its input-gap dependence,
 Lambert W crossings, silence and deadline semantics cannot be replaced by
 the integer IF encoding.
 
+## Incremental Gurobi CROWN bounds (2026-12-09)
+
+The incremental fork returns valid neuron planes before any expensive work and keeps every earlier certificate while spending more LP rounds.
+
+The owner is `code/snnverify/verification/if_incremental.py`; it feeds the existing float64 output-difference back-substitution in `if_affine.py` through the `incremental` relaxation. DIRECT_LP and its measurements remain a separate baseline. No SMT query is made on this path.
+
+### Construction and validity
+
+Round zero is the analytical TIME_GRID plane pair and performs no LP solve. Later rounds keep one persistent continuous Gurobi LP per neuron and input box.
+
+It holds arrival indicators tied to their shared input time, per-bin crossing states and the prefix OR of the first crossing. For an integer input time `s` in `[lo, hi]` the indicators are monotone and sum to `hi - s`. Crossing rows use the same dyadic weights and canonical-forward voltage band as DIRECT_LP, so the polyhedron is an outer relaxation, not an exact encoding of the strict threshold.
+
+Refinement adds, in order:
+
+- Threshold cover cuts found greedily from the fractional LP point. Their
+  sufficiency is checked with exact rational weights, independent of that point.
+- Prefix covers: a first crossing by a bin needs enough excitatory arrivals by
+  that bin, and later inhibition cannot revoke it.
+- When covers stop producing cuts, a continuous disaggregation over the
+  first-output bin. Each component carries its own copies of the arrivals,
+  the earlier noncrossings and its crossing. No integer variable is introduced.
+- From round three, first-layer rows for the shared L1 input budget (the exact
+  per-input displacement cost written on arrival indicators) and a sparse set
+  of guaranteed input time gaps. They apply to layer one only and are keyed by
+  the root input domain; child domains may reuse them, never the reverse.
+
+Every returned plane is rebuilt from the LP dual multipliers in exact dyadic
+arithmetic: inequality multipliers are clipped to their valid sign, and the
+remaining stationarity residual is minimized over the explicit variable box.
+Solver feasibility tolerances are therefore not trusted. A timeout, a solver
+error or an unfinished round leaves the previous planes in place.
+
+`IFIncrementalVerifier` keeps, per competitor class, the best certified margin
+across rounds. From round three it also re-scores stored planes by the actual
+CROWN margin (at most 128 trial substitutions per call) instead of the local
+midpoint value. Margin improvement per round is not guaranteed; only
+non-regression of the retained margin is.
+
+### Small exhaustive audit
+
+`results/if_incremental_20261209/final/summary.json` (seed 42, source hashes
+recorded) compares every admissible input with the canonical forward.
+
+| Rounds | Small networks proved (113 robust of 125) | Deep networks proved (12 robust of 12) | Local lower optimum reached (of 121) | Local upper optimum reached (of 121) |
+|---:|---:|---:|---:|---:|
+| 0 | 82 | 2 | 57 | 90 |
+| 1 | 98 | 3 | 73 | 94 |
+| 2 | 102 | 7 | 117 | 117 |
+| 4 | 106 | 7 | 119 | 120 |
+| 8 | 110 | 8 | 121 | 120 |
+
+No non-robust case was certified in any round. Deep networks have hidden depth
+1, 3, 7 and 15, width three and L1 budget one. Seven robust networks stay
+unproved after eight rounds: three small ones and four deep ones (depth 3, 7,
+7 and 15). The local columns compare the midpoint value with a separate
+full-graph LP over all enumerated inputs; they are small-fan-in cases only.
+
+The reference neuron (weights 200 and -200, box 0..4) moves its lower midpoint
+value from 1 to the optimum 2.5 at round two; its upper value is already 4.
+
+### Large fan-in: the midpoint objective is already optimal
+
+For the first neuron of the 784-input MNIST layer (five samples, L-infinity radius three) the lower midpoint value stays at 1 in every round.
+
+This is not slack in the relaxation: `find_if_midpoint_minimum` constructs two genuine inputs that average to the box midpoint and both fire at time 1, so no valid affine lower bound can exceed 1 there. The upper midpoint value also stays at 4 through eight rounds, with one LP of about 13,000 variables and 23,500 rows and 3 to 21 s per neuron. Improving the local midpoint objective is therefore the wrong target at this fan-in; only planes chosen for the final class margin can help.
+
+### Full MNIST network at the root, with BC-IBP intervals
+
+This is a root-only probe on 784→100→100→10 (five bins, threshold 100), not a search and not a timing benchmark.
+
+Without external intervals the incremental verifier does not move: on sample 1731 with L1 budget 1 its own CROWN intervals leave 44 to 88 first-layer neurons unstable where enumeration finds 11, and every competitor margin stays at -1 through four rounds (65 s, 2,508 LP solves).
+
+`IFIncrementalVerifier` therefore accepts `layer_intervals`. The probe passes
+the root BC-IBP union over directional budget splits, as `bc_ibp_crown` does.
+Each cell is: weakest competitor margin / competitor classes still unproved /
+seconds for that refinement call (one thread, 120 s limit per call, none hit).
+
+| Sample | L1 budget | BC-IBP proves root | Unstable neurons per layer | Round 0 | Round 1 | Round 2 |
+|---:|---:|---|---|---|---|---|
+| 6252 | 1 | no | 21/31/4 | -0.44 / 4 / 0.3 s | -0.36 / 4 / 1.4 s | -0.36 / 4 / 2.3 s |
+| 6252 | 2 | no | 27/45/6 | -1.65 / 7 / 0.3 s | -1.65 / 7 / 6.2 s | -1.65 / 7 / 23.5 s |
+| 6252 | 3 | no | 32/76/10 | -1.41 / 9 / 0.5 s | -1.40 / 9 / 11.1 s | -1.40 / 9 / 71.8 s |
+| 1731 | 1 | yes | 11/12/1 | -0.55 / 0 / 0.1 s | -0.51 / 0 / 0.7 s | -0.51 / 0 / 1.5 s |
+| 1731 | 2 | no | 17/21/4 | -1.25 / 3 / 0.2 s | -1.13 / 3 / 3.5 s | -1.13 / 3 / 15.3 s |
+| 1731 | 3 | no | 24/55/10 | -4.89 / 9 / 0.3 s | -1.76 / 9 / 8.0 s | -1.76 / 9 / 51.2 s |
+| 6340 | 1 | yes | 8/15/0 | 1.00 / 0 / 0.1 s | 1.00 / 0 / 0.6 s | 1.00 / 0 / 1.1 s |
+| 6340 | 2 | no | 15/30/3 | -0.23 / 1 / 0.2 s | -0.17 / 1 / 3.4 s | -0.17 / 1 / 13.0 s |
+| 6340 | 3 | no | 18/39/8 | -1.51 / 7 / 0.3 s | -1.42 / 7 / 5.9 s | -1.42 / 7 / 35.2 s |
+| 576 | 1 | yes | 10/19/0 | 1.00 / 0 / 0.1 s | 1.00 / 0 / 0.7 s | 1.00 / 0 / 1.2 s |
+| 576 | 2 | no | 22/39/5 | -0.81 / 2 / 0.3 s | -0.34 / 2 / 4.7 s | -0.34 / 2 / 19.1 s |
+| 576 | 3 | no | 26/54/8 | -2.61 / 9 / 0.4 s | -1.99 / 7 / 8.8 s | -1.99 / 7 / 47.3 s |
+| 6363 | 1 | yes | 8/19/1 | -0.00 / 0 / 0.1 s | -0.00 / 0 / 0.5 s | -0.00 / 0 / 0.8 s |
+| 6363 | 2 | no | 16/35/4 | -0.50 / 3 / 0.2 s | -0.38 / 3 / 3.4 s | -0.38 / 3 / 20.0 s |
+| 6363 | 3 | no | 22/53/9 | -1.79 / 9 / 0.3 s | -1.56 / 9 / 7.3 s | -1.56 / 9 / 41.2 s |
+
+Findings:
+
+- No root is newly certified. In all eleven cases that BC-IBP leaves open, the
+  incremental certificate is still open after two rounds; only sample 576 at
+  budget 3 reduces the number of open classes (9 to 7). Sample 6252 is recorded
+  as not robust at budgets 1 and 2, so its three rows cannot be certified.
+- Round one (plain LP planes from duals, tens of cuts) gives the whole measured
+  gain, largest on sample 1731 at budget 3 (weakest margin -4.90 to -1.76).
+- Round two adds the first-output-bin disaggregation: 200,000 to 700,000 rows
+  at budgets 2 and 3, 2 to 7 times the round-one time, and no change in the
+  weakest margin in any case. On sample 1731 a four-round call hit the 120 s limit at budgets 2 and 3
+  with no further gain.
+- The four budget-1 roots BC-IBP already proves are also proved at round zero.
+
+Artifacts: `results/if_incremental_20261209/mnist_root/` (`probe.py`,
+`rows.jsonl`). Whether these root margins help inside the branch-and-bound
+search has not been measured.
+
+### Reproduction
+
+Commands and output locations for reproducing the incremental-bound audit.
+
+```
+python -m snnverify.experiments.audits.if_incremental \
+  --output results/if_incremental_20261209/final --random-cases 120 \
+  --rounds 0 1 2 4 8 --deep-depths 1 3 7 15 --mnist-data data/mnist/MNIST/raw
+pytest code/tests/test_if_incremental.py
+```
+
+Gurobi 14 is required (`pip install -e .[if-gurobi]`). The MNIST models exceed
+the size-limited license (about 13,000 variables for one first-layer neuron). Earlier snapshots of the same
+day (`initial/`, `objective_aware/`, `improved/`, `deep/`) are kept for
+comparison and were produced by earlier source states.
+
 ## TIME_SHIFT root comparison (2026-12-19)
 
 The translating-line relaxation [[if-time-shift]] does not certify more root cases than box IBP on MNIST IF L-infinity boxes, and is roughly level with TIME_GRID.

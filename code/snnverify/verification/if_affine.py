@@ -3,7 +3,8 @@
 DIRECT_LP fits planes of the whole integer IF firing-time graph, using LP
 constraint generation and exact separation. DIRECT_SMT uses quantified graph
 constraints and SMT-only optimization of every coefficient. TIME_GRID is an explicit
-analytical baseline. TIME_SHIFT solves translating arrival lines at the threshold. ORDER_CELLS retains the small-fan-in continuous reference.
+analytical baseline. INCREMENTAL accepts certified planes from a persistent relaxation
+optimizer. TIME_SHIFT solves translating arrival lines at the threshold. ORDER_CELLS retains the small-fan-in continuous reference.
 All paths preserve the historical strict threshold, unit delay and clamp.
 """
 from __future__ import annotations
@@ -179,6 +180,52 @@ class IFTimeDomain:
                 break
         return value
 
+    def extremal_point(self, form: AffineForm | FloatAffineForm, side: AffineBoundSide) -> tuple[int, ...]:
+        """An admissible integer point minimizing or maximizing a linear form.
+
+        Float64 bound values still use outward-rounded batched support; this
+        point is also useful as a refinement heuristic without another solver.
+        """
+        if len(form.coefficients) != len(self.center):
+            raise ValueError("domain and affine dimensions differ")
+        if not isinstance(side, AffineBoundSide):
+            raise ValueError("invalid affine bound side")
+        coefficients: tuple[float | Fraction, ...] = form.coefficients
+        sign = 1 if side is AffineBoundSide.UPPER else -1
+        if self.norm is IFTimeNorm.LINF:
+            return tuple(int(hi if sign * coefficient >= 0 else lo) for coefficient, lo, hi
+                         in zip(coefficients, self.lower, self.upper))
+        point = list(self.representative)
+        remaining = self.remaining_budget
+
+        def magnitude(index: int) -> Fraction:
+            value = coefficients[index]
+            return abs(value) if isinstance(value, Fraction) else abs(Fraction.from_float(value))
+
+        for index in sorted(range(len(self.fixed_prefix), len(self.center)),
+                            key=magnitude, reverse=True):
+            coefficient = sign * coefficients[index]
+            capacity = self.terminal - self.center[index] if coefficient >= 0 else self.center[index]
+            used = min(capacity, remaining)
+            point[index] += used if coefficient >= 0 else -used
+            remaining -= used
+            if remaining == 0:
+                break
+        return tuple(point)
+
+    def minimum_time_gap(self, first: int, second: int) -> int:
+        """Exact minimum of s[first]-s[second], including a fixed prefix."""
+        if not (0 <= first < len(self.center) and 0 <= second < len(self.center)):
+            raise ValueError("time-gap coordinate outside the input domain")
+        if first == second:
+            return 0
+        if self.norm is IFTimeNorm.LINF:
+            return int(self.lower[first] - self.upper[second])
+        point = self.representative
+        down = point[first] if first >= len(self.fixed_prefix) else 0
+        up = self.terminal - point[second] if second >= len(self.fixed_prefix) else 0
+        return point[first] - point[second] - min(self.remaining_budget, down + up)
+
     @overload
     def minimum(self, form: AffineForm) -> Fraction: ...
     @overload
@@ -228,6 +275,7 @@ class IFAffineRelaxation(StrEnum):
     TIME_SHIFT = "time_shift"
     DIRECT_LP = "direct_lp"
     DIRECT_SMT = "direct_smt"
+    INCREMENTAL = "incremental"
 
 
 class IFAffineTimeout(TimeoutError):
@@ -695,6 +743,20 @@ class IFDirectLPOptimizer:
                 self.statistics.added_constraints += 1
 
 
+def _if_voltage_data(weights: tuple[float, ...], lower: tuple[int, ...], terminal: int,
+                     delay: int) -> tuple[tuple[Fraction, ...], Fraction]:
+    """Shared dyadic weights and canonical-forward voltage error enclosure."""
+    fractions = tuple(Fraction.from_float(w) if lo < terminal - delay else Fraction(0)
+                      for w, lo in zip(weights, lower))
+    denominator = max(value.denominator for value in fractions)
+    exact_sums = sum(abs(value.numerator * (denominator // value.denominator))
+                     for value in fractions) < 2**53
+    if exact_sums:
+        return fractions, Fraction(0)
+    margin = if_voltage_roundoff_bounds((np.asarray([weights]),), terminal + 1)[0][0]
+    return fractions, Fraction.from_float(float(margin))
+
+
 class _IFIntegerGraph:
     """Exact discrete graph constraints, with a conservative FP crossing band."""
 
@@ -706,15 +768,8 @@ class _IFIntegerGraph:
                             if w and lo < hi and lo < terminal - delay)
         self.lo_active = tuple(lower[i] for i in self.active)
         self.hi_active = tuple(upper[i] for i in self.active)
-        fractions = tuple(Fraction.from_float(w) if lo < terminal - delay else Fraction(0)
-                          for w, lo in zip(weights, lower))
+        fractions, error = _if_voltage_data(weights, lower, terminal, delay)
         denominator = max(value.denominator for value in fractions)
-        exact_sums = sum(abs(value.numerator * (denominator // value.denominator)) for value in fractions) < 2**53
-        if exact_sums:
-            error = Fraction(0)
-        else:
-            margin = if_voltage_roundoff_bounds((np.asarray([weights]),), terminal + 1)[0][0]
-            error = Fraction.from_float(float(margin))
         theta = Fraction.from_float(float(threshold))
         scale = max(denominator, theta.denominator, error.denominator)
         self.scaled_weights = tuple(value.numerator * (scale // value.denominator) for value in fractions)
@@ -1225,9 +1280,9 @@ def _verify_float_affine(weights: Sequence[np.ndarray], domain: IFTimeDomain, pr
                 or any(lo < min(index, domain.terminal) or lo > hi or hi > domain.terminal
                        for lo, hi in zip(interval.minimum_time, interval.maximum_time))):
             raise ValueError("invalid precomputed IF time interval")
-        if relaxation in (IFAffineRelaxation.DIRECT_LP, IFAffineRelaxation.DIRECT_SMT):
+        if relaxation in (IFAffineRelaxation.DIRECT_LP, IFAffineRelaxation.DIRECT_SMT, IFAffineRelaxation.INCREMENTAL):
             if optimizer is None:
-                raise ValueError("direct IF bounds require their optimizer")
+                raise ValueError("optimized IF bounds require their optimizer")
             local = _fit_optimized_batch(values, lower, upper, threshold, domain.terminal, optimizer, index, interval)
         elif relaxation is IFAffineRelaxation.TIME_SHIFT:
             given = (None if interval is None else
@@ -1300,6 +1355,7 @@ def fit_if_neuron_affine(
     terminal: int = 5,
     delay: int = 1,
     relaxation: IFAffineRelaxation = IFAffineRelaxation.ORDER_CELLS,
+    optimizer: IFNeuronAffineOptimizer | None = None,
 ) -> IFNeuronAffineBounds:
     if delay < 0 or terminal < 1 or threshold <= 0:
         raise ValueError("invalid IF dynamics")
@@ -1307,6 +1363,10 @@ def fit_if_neuron_affine(
         raise ValueError("non-finite IF parameters")
     if not isinstance(relaxation, IFAffineRelaxation):
         raise ValueError("invalid IF affine relaxation")
+    if relaxation is IFAffineRelaxation.INCREMENTAL:
+        if optimizer is None:
+            raise ValueError("incremental IF bounds require an explicit optimizer")
+        return optimizer.fit(weights, lower, upper, threshold=threshold, terminal=terminal, delay=delay)
     if relaxation is IFAffineRelaxation.DIRECT_LP:
         return IFDirectLPOptimizer().fit(weights, lower, upper, threshold=threshold, terminal=terminal, delay=delay)
     if relaxation is IFAffineRelaxation.DIRECT_SMT:
@@ -1393,8 +1453,16 @@ def verify_if_affine(
     _check_deadline(deadline)
     if layer_intervals is not None and len(layer_intervals) != len(weights):
         raise ValueError("precomputed IF interval count differs from the network")
-    if relaxation in (IFAffineRelaxation.TIME_GRID, IFAffineRelaxation.TIME_SHIFT,
-                      IFAffineRelaxation.DIRECT_LP, IFAffineRelaxation.DIRECT_SMT):
+    context = getattr(optimizer, "input_domain", None)
+    if context is not None and (
+            domain.center != context.center or domain.terminal != context.terminal
+            or domain.norm is not context.norm or domain.budget > context.budget
+            or domain.fixed_prefix[:len(context.fixed_prefix)] != context.fixed_prefix):
+        raise ValueError("optimizer input domain does not contain the requested domain")
+    if relaxation in (IFAffineRelaxation.TIME_GRID, IFAffineRelaxation.TIME_SHIFT, IFAffineRelaxation.DIRECT_LP,
+                      IFAffineRelaxation.DIRECT_SMT, IFAffineRelaxation.INCREMENTAL):
+        if relaxation is IFAffineRelaxation.INCREMENTAL and optimizer is None:
+            raise ValueError("incremental IF bounds require an explicit optimizer")
         if optimizer is None:
             if relaxation is IFAffineRelaxation.DIRECT_LP:
                 optimizer = IFDirectLPOptimizer(deadline=deadline)

@@ -1,0 +1,26 @@
+[
+ {
+  "name": "random_signed_w16_m00_h1_d1",
+  "family": "random_signed",
+  "width": 16,
+  "hidden_layers": 1,
+  "budget": 1,
+  "candidates": 33,
+  "oracle_robust": false,
+  "bc_ibp": false,
+  "bc_ibp_seconds": 0.0019291120115667582,
+  "smt_crown": false,
+  "smt_crown_alone": false,
+  "smt_crown_seconds": 21.56675358407665,
+  "margin_gain_over_interval": 0.0,
+  "fit_statistics": {
+   "fixed": 1.0,
+   "fits": 4.0,
+   "fit_seconds": 1.2261071420507506,
+   "sloped": 1.0,
+   "fit_timeouts": 2.0
+  },
+  "replay_checks": 34,
+  "replay_violations": 0
+ }
+]
