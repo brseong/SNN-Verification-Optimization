@@ -1,0 +1,80 @@
+10 samples
+20 samples
+30 samples
+40 samples
+50 samples
+60 samples
+70 samples
+80 samples
+90 samples
+100 samples
+{'free': 10, 'radius': 1, 'method': 'box_ibp', 'cases': 100, 'witnessed': 0, 'proved': 99, 'errors': 0, 'mean_minimum_margin': None, 'mean_unstable_per_layer': [1.04, 0.04], 'mean_seconds': 0.0034}
+{'free': 10, 'radius': 1, 'method': 'time_grid', 'cases': 100, 'witnessed': 0, 'proved': 98, 'errors': 0, 'mean_minimum_margin': 1.76, 'mean_unstable_per_layer': [1.04, 0.04], 'mean_seconds': 0.1736}
+{'free': 10, 'radius': 1, 'method': 'time_shift', 'cases': 100, 'witnessed': 0, 'proved': 99, 'errors': 0, 'mean_minimum_margin': 1.82, 'mean_unstable_per_layer': [1.04, 0.04], 'mean_seconds': 0.3311}
+{'free': 10, 'radius': 1, 'method': 'time_grid+ibp', 'cases': 100, 'witnessed': 0, 'proved': 98, 'errors': 0, 'mean_minimum_margin': 1.7564, 'mean_unstable_per_layer': [1.04, 0.04], 'mean_seconds': 0.104}
+{'free': 10, 'radius': 1, 'method': 'time_shift+ibp', 'cases': 100, 'witnessed': 0, 'proved': 99, 'errors': 0, 'mean_minimum_margin': 1.82, 'mean_unstable_per_layer': [1.04, 0.04], 'mean_seconds': 0.101}
+{'free': 10, 'radius': 2, 'method': 'box_ibp', 'cases': 100, 'witnessed': 1, 'proved': 98, 'errors': 0, 'mean_minimum_margin': None, 'mean_unstable_per_layer': [3.7, 0.06], 'mean_seconds': 0.0047}
+{'free': 10, 'radius': 2, 'method': 'time_grid', 'cases': 100, 'witnessed': 1, 'proved': 97, 'errors': 0, 'mean_minimum_margin': 1.7509, 'mean_unstable_per_layer': [3.7, 0.06], 'mean_seconds': 0.1783}
+{'free': 10, 'radius': 2, 'method': 'time_shift', 'cases': 100, 'witnessed': 1, 'proved': 98, 'errors': 0, 'mean_minimum_margin': 1.81, 'mean_unstable_per_layer': [3.7, 0.06], 'mean_seconds': 0.3508}
+{'free': 10, 'radius': 2, 'method': 'time_grid+ibp', 'cases': 100, 'witnessed': 1, 'proved': 97, 'errors': 0, 'mean_minimum_margin': 1.7509, 'mean_unstable_per_layer': [3.7, 0.06], 'mean_seconds': 0.0996}
+{'free': 10, 'radius': 2, 'method': 'time_shift+ibp', 'cases': 100, 'witnessed': 1, 'proved': 98, 'errors': 0, 'mean_minimum_margin': 1.81, 'mean_unstable_per_layer': [3.7, 0.06], 'mean_seconds': 0.1039}
+{'free': 20, 'radius': 1, 'method': 'box_ibp', 'cases': 100, 'witnessed': 4, 'proved': 95, 'errors': 0, 'mean_minimum_margin': None, 'mean_unstable_per_layer': [2.19, 0.15], 'mean_seconds': 0.0034}
+{'free': 20, 'radius': 1, 'method': 'time_grid', 'cases': 100, 'witnessed': 4, 'proved': 91, 'errors': 0, 'mean_minimum_margin': 1.5476, 'mean_unstable_per_layer': [2.19, 0.17], 'mean_seconds': 0.1629}
+{'free': 20, 'radius': 1, 'method': 'time_shift', 'cases': 100, 'witnessed': 4, 'proved': 95, 'errors': 0, 'mean_minimum_margin': 1.71, 'mean_unstable_per_layer': [2.19, 0.15], 'mean_seconds': 0.3469}
+{'free': 20, 'radius': 1, 'method': 'time_grid+ibp', 'cases': 100, 'witnessed': 4, 'proved': 92, 'errors': 0, 'mean_minimum_margin': 1.5623, 'mean_unstable_per_layer': [2.19, 0.15], 'mean_seconds': 0.0967}
+{'free': 20, 'radius': 1, 'method': 'time_shift+ibp', 'cases': 100, 'witnessed': 4, 'proved': 95, 'errors': 0, 'mean_minimum_margin': 1.71, 'mean_unstable_per_layer': [2.19, 0.15], 'mean_seconds': 0.1025}
+{'free': 20, 'radius': 2, 'method': 'box_ibp', 'cases': 100, 'witnessed': 6, 'proved': 94, 'errors': 0, 'mean_minimum_margin': None, 'mean_unstable_per_layer': [7.31, 0.23], 'mean_seconds': 0.0042}
+{'free': 20, 'radius': 2, 'method': 'time_grid', 'cases': 100, 'witnessed': 6, 'proved': 93, 'errors': 0, 'mean_minimum_margin': 1.5767, 'mean_unstable_per_layer': [7.31, 0.23], 'mean_seconds': 0.1759}
+{'free': 20, 'radius': 2, 'method': 'time_shift', 'cases': 100, 'witnessed': 6, 'proved': 94, 'errors': 0, 'mean_minimum_margin': 1.66, 'mean_unstable_per_layer': [7.31, 0.23], 'mean_seconds': 0.3375}
+{'free': 20, 'radius': 2, 'method': 'time_grid+ibp', 'cases': 100, 'witnessed': 6, 'proved': 93, 'errors': 0, 'mean_minimum_margin': 1.5767, 'mean_unstable_per_layer': [7.31, 0.23], 'mean_seconds': 0.0943}
+{'free': 20, 'radius': 2, 'method': 'time_shift+ibp', 'cases': 100, 'witnessed': 6, 'proved': 94, 'errors': 0, 'mean_minimum_margin': 1.66, 'mean_unstable_per_layer': [7.31, 0.23], 'mean_seconds': 0.121}
+{'free': 40, 'radius': 1, 'method': 'box_ibp', 'cases': 100, 'witnessed': 8, 'proved': 91, 'errors': 0, 'mean_minimum_margin': None, 'mean_unstable_per_layer': [4.36, 0.3], 'mean_seconds': 0.0036}
+{'free': 40, 'radius': 1, 'method': 'time_grid', 'cases': 100, 'witnessed': 8, 'proved': 86, 'errors': 0, 'mean_minimum_margin': 1.175, 'mean_unstable_per_layer': [4.36, 0.33], 'mean_seconds': 0.1637}
+{'free': 40, 'radius': 1, 'method': 'time_shift', 'cases': 100, 'witnessed': 8, 'proved': 91, 'errors': 0, 'mean_minimum_margin': 1.55, 'mean_unstable_per_layer': [4.36, 0.3], 'mean_seconds': 0.3671}
+{'free': 40, 'radius': 1, 'method': 'time_grid+ibp', 'cases': 100, 'witnessed': 8, 'proved': 87, 'errors': 0, 'mean_minimum_margin': 1.2333, 'mean_unstable_per_layer': [4.36, 0.3], 'mean_seconds': 0.0888}
+{'free': 40, 'radius': 1, 'method': 'time_shift+ibp', 'cases': 100, 'witnessed': 8, 'proved': 91, 'errors': 0, 'mean_minimum_margin': 1.55, 'mean_unstable_per_layer': [4.36, 0.3], 'mean_seconds': 0.1079}
+{'free': 40, 'radius': 2, 'method': 'box_ibp', 'cases': 100, 'witnessed': 11, 'proved': 80, 'errors': 0, 'mean_minimum_margin': None, 'mean_unstable_per_layer': [16.7, 0.6], 'mean_seconds': 0.0035}
+{'free': 40, 'radius': 2, 'method': 'time_grid', 'cases': 100, 'witnessed': 11, 'proved': 77, 'errors': 0, 'mean_minimum_margin': 1.0794, 'mean_unstable_per_layer': [16.7, 0.6], 'mean_seconds': 0.1622}
+{'free': 40, 'radius': 2, 'method': 'time_shift', 'cases': 100, 'witnessed': 11, 'proved': 80, 'errors': 0, 'mean_minimum_margin': 1.32, 'mean_unstable_per_layer': [16.7, 0.6], 'mean_seconds': 0.3466}
+{'free': 40, 'radius': 2, 'method': 'time_grid+ibp', 'cases': 100, 'witnessed': 11, 'proved': 77, 'errors': 0, 'mean_minimum_margin': 1.0794, 'mean_unstable_per_layer': [16.7, 0.6], 'mean_seconds': 0.0873}
+{'free': 40, 'radius': 2, 'method': 'time_shift+ibp', 'cases': 100, 'witnessed': 11, 'proved': 80, 'errors': 0, 'mean_minimum_margin': 1.32, 'mean_unstable_per_layer': [16.7, 0.6], 'mean_seconds': 0.1142}
+{'free': 80, 'radius': 1, 'method': 'box_ibp', 'cases': 100, 'witnessed': 10, 'proved': 72, 'errors': 0, 'mean_minimum_margin': None, 'mean_unstable_per_layer': [8.4, 0.84], 'mean_seconds': 0.0041}
+{'free': 80, 'radius': 1, 'method': 'time_grid', 'cases': 100, 'witnessed': 10, 'proved': 68, 'errors': 0, 'mean_minimum_margin': 0.4721, 'mean_unstable_per_layer': [8.4, 0.85], 'mean_seconds': 0.1653}
+{'free': 80, 'radius': 1, 'method': 'time_shift', 'cases': 100, 'witnessed': 10, 'proved': 72, 'errors': 0, 'mean_minimum_margin': 0.94, 'mean_unstable_per_layer': [8.4, 0.84], 'mean_seconds': 0.364}
+{'free': 80, 'radius': 1, 'method': 'time_grid+ibp', 'cases': 100, 'witnessed': 10, 'proved': 67, 'errors': 0, 'mean_minimum_margin': 0.4382, 'mean_unstable_per_layer': [8.4, 0.84], 'mean_seconds': 0.0967}
+{'free': 80, 'radius': 1, 'method': 'time_shift+ibp', 'cases': 100, 'witnessed': 10, 'proved': 72, 'errors': 0, 'mean_minimum_margin': 0.94, 'mean_unstable_per_layer': [8.4, 0.84], 'mean_seconds': 0.121}
+{'free': 80, 'radius': 2, 'method': 'box_ibp', 'cases': 100, 'witnessed': 13, 'proved': 52, 'errors': 0, 'mean_minimum_margin': None, 'mean_unstable_per_layer': [42.89, 1.64], 'mean_seconds': 0.0036}
+{'free': 80, 'radius': 2, 'method': 'time_grid', 'cases': 100, 'witnessed': 13, 'proved': 51, 'errors': 0, 'mean_minimum_margin': -0.1545, 'mean_unstable_per_layer': [42.89, 1.64], 'mean_seconds': 0.1798}
+{'free': 80, 'radius': 2, 'method': 'time_shift', 'cases': 100, 'witnessed': 13, 'proved': 52, 'errors': 0, 'mean_minimum_margin': 0.25, 'mean_unstable_per_layer': [42.89, 1.64], 'mean_seconds': 0.3672}
+{'free': 80, 'radius': 2, 'method': 'time_grid+ibp', 'cases': 100, 'witnessed': 13, 'proved': 51, 'errors': 0, 'mean_minimum_margin': -0.1545, 'mean_unstable_per_layer': [42.89, 1.64], 'mean_seconds': 0.0914}
+{'free': 80, 'radius': 2, 'method': 'time_shift+ibp', 'cases': 100, 'witnessed': 13, 'proved': 52, 'errors': 0, 'mean_minimum_margin': 0.25, 'mean_unstable_per_layer': [42.89, 1.64], 'mean_seconds': 0.1196}
+{'free': 160, 'radius': 1, 'method': 'box_ibp', 'cases': 100, 'witnessed': 15, 'proved': 33, 'errors': 0, 'mean_minimum_margin': None, 'mean_unstable_per_layer': [16.77, 2.89], 'mean_seconds': 0.005}
+{'free': 160, 'radius': 1, 'method': 'time_grid', 'cases': 100, 'witnessed': 15, 'proved': 31, 'errors': 0, 'mean_minimum_margin': -1.3347, 'mean_unstable_per_layer': [16.77, 2.89], 'mean_seconds': 0.1795}
+{'free': 160, 'radius': 1, 'method': 'time_shift', 'cases': 100, 'witnessed': 15, 'proved': 33, 'errors': 0, 'mean_minimum_margin': -0.52, 'mean_unstable_per_layer': [16.77, 2.89], 'mean_seconds': 0.4388}
+{'free': 160, 'radius': 1, 'method': 'time_grid+ibp', 'cases': 100, 'witnessed': 15, 'proved': 32, 'errors': 0, 'mean_minimum_margin': -1.2923, 'mean_unstable_per_layer': [16.77, 2.89], 'mean_seconds': 0.1131}
+{'free': 160, 'radius': 1, 'method': 'time_shift+ibp', 'cases': 100, 'witnessed': 15, 'proved': 33, 'errors': 0, 'mean_minimum_margin': -0.52, 'mean_unstable_per_layer': [16.77, 2.89], 'mean_seconds': 0.1364}
+{'free': 160, 'radius': 2, 'method': 'box_ibp', 'cases': 100, 'witnessed': 26, 'proved': 17, 'errors': 0, 'mean_minimum_margin': None, 'mean_unstable_per_layer': [100.26, 5.58], 'mean_seconds': 0.0046}
+{'free': 160, 'radius': 2, 'method': 'time_grid', 'cases': 100, 'witnessed': 26, 'proved': 17, 'errors': 0, 'mean_minimum_margin': -1.8185, 'mean_unstable_per_layer': [100.26, 5.58], 'mean_seconds': 0.172}
+{'free': 160, 'radius': 2, 'method': 'time_shift', 'cases': 100, 'witnessed': 26, 'proved': 17, 'errors': 0, 'mean_minimum_margin': -1.33, 'mean_unstable_per_layer': [100.26, 5.58], 'mean_seconds': 0.3915}
+{'free': 160, 'radius': 2, 'method': 'time_grid+ibp', 'cases': 100, 'witnessed': 26, 'proved': 17, 'errors': 0, 'mean_minimum_margin': -1.8185, 'mean_unstable_per_layer': [100.26, 5.58], 'mean_seconds': 0.0964}
+{'free': 160, 'radius': 2, 'method': 'time_shift+ibp', 'cases': 100, 'witnessed': 26, 'proved': 17, 'errors': 0, 'mean_minimum_margin': -1.33, 'mean_unstable_per_layer': [100.26, 5.58], 'mean_seconds': 0.136}
+{'free': 320, 'radius': 1, 'method': 'box_ibp', 'cases': 100, 'witnessed': 28, 'proved': 1, 'errors': 0, 'mean_minimum_margin': None, 'mean_unstable_per_layer': [38.76, 8.09], 'mean_seconds': 0.0063}
+{'free': 320, 'radius': 1, 'method': 'time_grid', 'cases': 100, 'witnessed': 28, 'proved': 1, 'errors': 0, 'mean_minimum_margin': -2.5206, 'mean_unstable_per_layer': [38.76, 8.1], 'mean_seconds': 0.2047}
+{'free': 320, 'radius': 1, 'method': 'time_shift', 'cases': 100, 'witnessed': 28, 'proved': 1, 'errors': 0, 'mean_minimum_margin': -1.79, 'mean_unstable_per_layer': [38.76, 8.09], 'mean_seconds': 0.4192}
+{'free': 320, 'radius': 1, 'method': 'time_grid+ibp', 'cases': 100, 'witnessed': 28, 'proved': 1, 'errors': 0, 'mean_minimum_margin': -2.5594, 'mean_unstable_per_layer': [38.76, 8.09], 'mean_seconds': 0.0903}
+{'free': 320, 'radius': 1, 'method': 'time_shift+ibp', 'cases': 100, 'witnessed': 28, 'proved': 1, 'errors': 0, 'mean_minimum_margin': -1.79, 'mean_unstable_per_layer': [38.76, 8.09], 'mean_seconds': 0.1266}
+{'free': 320, 'radius': 2, 'method': 'box_ibp', 'cases': 100, 'witnessed': 42, 'proved': 0, 'errors': 0, 'mean_minimum_margin': None, 'mean_unstable_per_layer': [166.26, 9.78], 'mean_seconds': 0.0048}
+{'free': 320, 'radius': 2, 'method': 'time_grid', 'cases': 100, 'witnessed': 42, 'proved': 0, 'errors': 0, 'mean_minimum_margin': -2.3447, 'mean_unstable_per_layer': [166.26, 9.78], 'mean_seconds': 0.1735}
+{'free': 320, 'radius': 2, 'method': 'time_shift', 'cases': 100, 'witnessed': 42, 'proved': 0, 'errors': 0, 'mean_minimum_margin': -1.99, 'mean_unstable_per_layer': [166.26, 9.78], 'mean_seconds': 0.3812}
+{'free': 320, 'radius': 2, 'method': 'time_grid+ibp', 'cases': 100, 'witnessed': 42, 'proved': 0, 'errors': 0, 'mean_minimum_margin': -2.3447, 'mean_unstable_per_layer': [166.26, 9.78], 'mean_seconds': 0.1014}
+{'free': 320, 'radius': 2, 'method': 'time_shift+ibp', 'cases': 100, 'witnessed': 42, 'proved': 0, 'errors': 0, 'mean_minimum_margin': -1.99, 'mean_unstable_per_layer': [166.26, 9.78], 'mean_seconds': 0.1379}
+{'free': 784, 'radius': 1, 'method': 'box_ibp', 'cases': 100, 'witnessed': 46, 'proved': 0, 'errors': 0, 'mean_minimum_margin': None, 'mean_unstable_per_layer': [157.27, 9.99], 'mean_seconds': 0.0043}
+{'free': 784, 'radius': 1, 'method': 'time_grid', 'cases': 100, 'witnessed': 46, 'proved': 0, 'errors': 0, 'mean_minimum_margin': -2.0258, 'mean_unstable_per_layer': [157.27, 9.99], 'mean_seconds': 0.1823}
+{'free': 784, 'radius': 1, 'method': 'time_shift', 'cases': 100, 'witnessed': 46, 'proved': 0, 'errors': 0, 'mean_minimum_margin': -2.0, 'mean_unstable_per_layer': [157.27, 9.99], 'mean_seconds': 0.4589}
+{'free': 784, 'radius': 1, 'method': 'time_grid+ibp', 'cases': 100, 'witnessed': 46, 'proved': 0, 'errors': 0, 'mean_minimum_margin': -2.0426, 'mean_unstable_per_layer': [157.27, 9.99], 'mean_seconds': 0.1034}
+{'free': 784, 'radius': 1, 'method': 'time_shift+ibp', 'cases': 100, 'witnessed': 46, 'proved': 0, 'errors': 0, 'mean_minimum_margin': -2.0, 'mean_unstable_per_layer': [157.27, 9.99], 'mean_seconds': 0.1287}
+{'free': 784, 'radius': 2, 'method': 'box_ibp', 'cases': 100, 'witnessed': 82, 'proved': 0, 'errors': 0, 'mean_minimum_margin': None, 'mean_unstable_per_layer': [199.93, 10.0], 'mean_seconds': 0.0059}
+{'free': 784, 'radius': 2, 'method': 'time_grid', 'cases': 100, 'witnessed': 82, 'proved': 0, 'errors': 0, 'mean_minimum_margin': -2.0004, 'mean_unstable_per_layer': [199.93, 10.0], 'mean_seconds': 0.1728}
+{'free': 784, 'radius': 2, 'method': 'time_shift', 'cases': 100, 'witnessed': 82, 'proved': 0, 'errors': 0, 'mean_minimum_margin': -2.0, 'mean_unstable_per_layer': [199.93, 10.0], 'mean_seconds': 0.3707}
+{'free': 784, 'radius': 2, 'method': 'time_grid+ibp', 'cases': 100, 'witnessed': 82, 'proved': 0, 'errors': 0, 'mean_minimum_margin': -2.0004, 'mean_unstable_per_layer': [199.93, 10.0], 'mean_seconds': 0.0927}
+{'free': 784, 'radius': 2, 'method': 'time_shift+ibp', 'cases': 100, 'witnessed': 82, 'proved': 0, 'errors': 0, 'mean_minimum_margin': -2.0, 'mean_unstable_per_layer': [199.93, 10.0], 'mean_seconds': 0.1072}

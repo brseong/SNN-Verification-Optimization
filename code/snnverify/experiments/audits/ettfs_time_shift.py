@@ -25,6 +25,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", required=True, help="directory name under models/ettfs")
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--dataset", choices=("mnist", "fmnist"), default="mnist")
     parser.add_argument("--samples", type=int, default=100)
     parser.add_argument("--radii", type=int, nargs="+", default=[1, 2])
     parser.add_argument("--free", type=int, nargs="+", default=[10, 20, 40, 80, 160, 320, 784])
@@ -34,7 +35,7 @@ def main() -> None:
     export, config = inference.export, inference.export.config
     layers = dense_layers(export)
     steps, threshold = config.steps, float(config.threshold)
-    _, _, test, _ = load_training_data(DatasetName.MNIST, config)
+    _, _, test, _ = load_training_data(DatasetName(args.dataset), config)
     args.output.mkdir(parents=True, exist_ok=True)
     rows: list[dict[str, object]] = []
     used = 0

@@ -1,12 +1,8 @@
 # ETTFS implementation and experiments
 
-The `ettfs` branch replaces the default IF training/verification path with
-Efficiently Training Time-to-First-Spike Spiking Neural Networks from Scratch
-(ETTFS). The reference is [CheKaiWei/ETTFS](https://github.com/CheKaiWei/ETTFS),
-pinned as `external/ETTFS` at `3bf5f2c167c734f81eb2a25459e58a3075f60ba1`.
-The [paper](https://arxiv.org/html/2410.23619v4) and released code differ in
-inference terminal firing and initialization distribution; this implementation
-reproduces the code and exposes the paper's inference option explicitly.
+The `ettfs` branch replaces the default IF training/verification path with Efficiently Training Time-to-First-Spike Spiking Neural Networks from Scratch (ETTFS).
+
+The reference is [CheKaiWei/ETTFS](https://github.com/CheKaiWei/ETTFS), pinned as `external/ETTFS` at `3bf5f2c167c734f81eb2a25459e58a3075f60ba1`. The [paper](https://arxiv.org/html/2410.23619v4) and released code differ in inference terminal firing and initialization distribution; this implementation reproduces the code and exposes the paper's inference option explicitly.
 
 ## Forward differences
 
@@ -36,12 +32,9 @@ reference-code normalization are preserved here.
 
 ## BatchNorm fusion and BC-IBP
 
-BatchNorm uses fixed evaluation running statistics. Its scale and offset are
-composed with the preceding normalized convolution's scale and bias. Exported
-operations contain only fused weights and biases, spikes, average pooling and
-flattening; no BatchNorm remains in the verification execution path. Every
-bias is added at every timestep, so the pre-first-spike voltage includes
-`(t + 1) * bias`, rather than one bias per input spike.
+BatchNorm uses fixed evaluation running statistics. Its scale and offset are composed with the preceding normalized convolution's scale and bias.
+
+Exported operations contain only fused weights and biases, spikes, average pooling and flattening; no BatchNorm remains in the verification execution path. Every bias is added at every timestep, so the pre-first-spike voltage includes `(t + 1) * bias`, rather than one bias per input spike.
 
 Reference evaluation temporarily disables TF32 for convolution and matrix
 multiplication, restoring the caller's settings afterward. A full-size trained
@@ -74,6 +67,8 @@ The floating-point certificates use conservative error margins but remain
 provisional pending a formal rounding proof, as in the existing LIF work.
 
 ## Training and verification scope
+
+The model matrix keeps the old S4NN MLP dimensions and adds the larger ETTFS configurations listed here.
 
 The old S4NN MLP dimensions are preserved: MNIST widths 100/200/300/500,
 two hidden layers of width 100 or 200, and width-200 depths three and five;
@@ -123,20 +118,9 @@ counts and the maximum score difference separately from robustness verdicts.
 
 ## Checks and results
 
-Training applies affine transforms after autocast convolution/FC, matching
-the upstream FP32 membrane input. Fusion occurs only in inference exports.
-Separate autocast regression checks compare synaptic currents, dtypes and
-weight gradients with the original NormLinear and NormConv2d. The optional
-compiled-neuron execution calls the same dynamics function, with no eager
-fallback on compiler errors. Its temporal gradients are compared with the
-uncompiled implementation; training checkpoints record that execution option.
-SCNN6 resumes from epoch 118 with IEEE float32 validation arithmetic. Resume
-re-evaluates both the retained best and last checkpoints on validation data,
-retains the better one, and restores resumed parameters and random states.
-AMP training continues with the saved optimizer, scheduler and scaler state.
-After another workload occupied GPU 7, the run moves to GPU 0 from epoch 158.
-CUDA RNG restoration maps the old active device's stream to the new training
-device; a two-GPU integration check verifies identical subsequent random draws.
+Training applies affine transforms after autocast convolution/FC, matching the upstream FP32 membrane input. Fusion occurs only in inference exports.
+
+Separate autocast regression checks compare synaptic currents, dtypes and weight gradients with the original NormLinear and NormConv2d. The optional compiled-neuron execution calls the same dynamics function, with no eager fallback on compiler errors. Its temporal gradients are compared with the uncompiled implementation; training checkpoints record that execution option. SCNN6 resumes from epoch 118 with IEEE float32 validation arithmetic. Resume re-evaluates both the retained best and last checkpoints on validation data, retains the better one, and restores resumed parameters and random states. AMP training continues with the saved optimizer, scheduler and scaler state. After another workload occupied GPU 7, the run moves to GPU 0 from epoch 158. CUDA RNG restoration maps the old active device's stream to the new training device; a two-GPU integration check verifies identical subsequent random draws.
 
 Regression checks compare the actual pinned upstream neuron output and
 input gradients, both TWD variants, SCNN6 forward with signed BatchNorm
@@ -211,6 +195,8 @@ counterexamples replayed in both the raw and saved fused models.
 
 ## Commands and compatibility
 
+Commands for installing the reference dependencies, training, and verification, with compatibility notes.
+
 ```bash
 # Install reference-comparison dependencies and fetch pinned code
 git submodule update --init external/ETTFS
@@ -240,21 +226,15 @@ implementation.
 
 ## Validation scope
 
-The default regression suite passes 92 tests (plus 19 subtests); the ETTFS
-checkpoint serialization and CUDA compiled-neuron audits are separate integration
-checks. The project type-checker passes its 14 configured source files. A wider
-check of the older LIF convolution module still reports its pre-existing
-`ConvLIFNetwork.forward` tuple/list override mismatch; the pre-task snapshot
-has the same error. It is outside the new ETTFS implementation.
+The default regression suite passes 92 tests (plus 19 subtests); the ETTFS checkpoint serialization and CUDA compiled-neuron audits are separate integration checks. The project type-checker passes its 14 configured source files.
+
+A wider check of the older LIF convolution module still reports its pre-existing `ConvLIFNetwork.forward` tuple/list override mismatch; the pre-task snapshot has the same error. It is outside the new ETTFS implementation.
 
 ## SCNN6 root bound statistics (2026-11-04)
 
-`code/snnverify/experiments/ettfs_bound_stats.py` replays `output_bounds` at
-the BnB root, layer by layer, on the 10 verified samples per mode
-(`results/ettfs_bound_stats/{reference,paper}.jsonl`). Empirical spike-time
-ranges are exhaustive at delta=1 (3,072 delays) and an inner estimate from
-2,048 random budget-exhausting perturbations at delta=2. All bounds contained
-the empirical ranges. Means over 20 sample/mode pairs, coupled bounds, delta=1:
+`code/snnverify/experiments/ettfs_bound_stats.py` replays `output_bounds` at the BnB root, layer by layer, on the 10 verified samples per mode (`results/ettfs_bound_stats/{reference,paper}.jsonl`).
+
+Empirical spike-time ranges are exhaustive at delta=1 (3,072 delays) and an inner estimate from 2,048 random budget-exhausting perturbations at delta=2. All bounds contained the empirical ranges. Means over 20 sample/mode pairs, coupled bounds, delta=1:
 
 | Layer | Bound fixes time % | Bound width | Full 0..7 span % | Empirically moved % | Empirical width | Slack |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |

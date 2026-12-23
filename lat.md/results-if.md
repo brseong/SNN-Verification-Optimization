@@ -166,23 +166,15 @@ support the conclusion that performance degrades sharply above $\Delta=2$.
 
 ## Deep cumulative-IF CROWN and branch-and-bound audit (2026-11-27)
 
-This synthetic study tests the historical discrete-time cumulative IF model
-implemented by `snnverify.models.if_numpy.forward`. The threshold is strictly
-exceeded, every weighted layer adds one time bin, outputs are clamped to the
-terminal bin, and the decoder chooses the lowest-index earliest output.
-These results concern this IF model; they do not establish deep LIF or ETTFS
-verification performance or trained-network scalability.
+This synthetic study tests the historical discrete-time cumulative IF model implemented by `snnverify.models.if_numpy.forward`.
+
+The threshold is strictly exceeded, every weighted layer adds one time bin, outputs are clamped to the terminal bin, and the decoder chooses the lowest-index earliest output. These results concern this IF model; they do not establish deep LIF or ETTFS verification performance or trained-network scalability.
 
 ### Protocol and backward CROWN
 
-The matched suite contains 136 cases: hidden depths 1, 3, 7 and 15, width 3,
-two output neurons, total input-time L1 budgets 1 and 2, and seed 42. Every
-depth has 16 random signed cases, 16 active signed cases, and two controlled
-cases. All depths use 26 time bins, with terminal bin 25. Within each model
-and family, the input center, hidden-weight prefixes, readout weights and
-horizon are shared across depths. No case is filtered by verdict or output
-ties. Each case has only three input times; budgets 1 and 2 allow 7 and 24
-inputs respectively, giving 2,108 exact executions across the suite.
+The matched suite contains 136 cases: hidden depths 1, 3, 7 and 15, width 3, two output neurons, total input-time L1 budgets 1 and 2, and seed 42. Every depth has 16 random signed cases, 16 active signed cases, and two controlled cases.
+
+All depths use 26 time bins, with terminal bin 25. Within each model and family, the input center, hidden-weight prefixes, readout weights and horizon are shared across depths. No case is filtered by verdict or output ties. Each case has only three input times; budgets 1 and 2 allow 7 and 24 inputs respectively, giving 2,108 exact executions across the suite.
 
 Active signed rows contain both positive and negative weights and have total
 weight above threshold. Every neuron in that family fires before the terminal
@@ -210,14 +202,9 @@ complementary.
 
 ### Verification with bounds at every branch
 
-At every visited node, BC-IBP checks all required directional budget splits.
-In the combined method, every BC-IBP failure triggers CROWN, without a
-periodic or depth-dependent call filter. Both methods use the same branching
-order: fix consecutive input coordinates, trying values in increasing shift
-cost and then time. The fixed prefix is immutable within a node; its L1 cost
-is subtracted from the original budget, and only unfixed coordinates receive
-the remaining budget. A failed bound is inconclusive. Non-robust verdicts
-require replay by the canonical forward; a discharged tree proves robustness.
+At every visited node, BC-IBP checks all required directional budget splits. In the combined method, every BC-IBP failure triggers CROWN, without a periodic or depth-dependent call filter.
+
+Both methods use the same branching order: fix consecutive input coordinates, trying values in increasing shift cost and then time. The fixed prefix is immutable within a node; its L1 cost is subtracted from the original budget, and only unfixed coordinates receive the remaining budget. A failed bound is inconclusive. Non-robust verdicts require replay by the canonical forward; a discharged tree proves robustness.
 
 The latest unprofiled rerun, stored under
 `results/if_affine_profile_deep_20261127/baseline/`, gives:
@@ -269,12 +256,9 @@ neurons in this example.
 
 ### Time spent constructing local affine bounds
 
-"Rebuilding a bound" here means constructing a neuron's local affine lower
-and upper planes again for a different presynaptic time box. A cache miss
-triggers input-order feasibility and vertex enumeration, up to two LP solves,
-exact-rational intercept correction, and checks at the constraint points.
-The cache key includes weights, input-box endpoints and IF dynamics. A
-changed box therefore often needs another entry.
+"Rebuilding a bound" here means constructing a neuron's local affine lower and upper planes again for a different presynaptic time box.
+
+A cache miss triggers input-order feasibility and vertex enumeration, up to two LP solves, exact-rational intercept correction, and checks at the constraint points. The cache key includes weights, input-box endpoints and IF dynamics. A changed box therefore often needs another entry.
 
 The 187 CROWN calls request 4,121 local bounds. Of these, 969 are cache hits
 and 3,152 are newly constructed; the miss rate is 76.5%. The run executes
@@ -314,11 +298,9 @@ a secondary cost that remains after local planes are cached.
 
 ### Cache space and temporary allocations
 
-Cache storage grows linearly with the number of retained neuron-bound
-entries and their fan-in, with additional dependence on the bit length of
-exact rational numerators and denominators. The LRU cache is capped at 4,096
-entries. It retains lookup keys and final affine bounds plus small metadata;
-order-cell vertex sets and LP matrices are temporary.
+Cache storage grows linearly with the number of retained neuron-bound entries and their fan-in, with additional dependence on the bit length of exact rational numerators and denominators. The LRU cache is capped at 4,096 entries.
+
+It retains lookup keys and final affine bounds plus small metadata; order-cell vertex sets and LP matrices are temporary.
 
 The largest cache in this suite occurs at
 `active_signed_m02_h15_d2`: 170 entries across nine CROWN calls. A separate
@@ -343,6 +325,8 @@ integer-valued order-cell vertices are follow-up optimization candidates.
 Neither optimization is included in the timings above.
 
 ### Reproduction and artifacts
+
+Command and output locations for reproducing the deep audit.
 
 ```bash
 PYTHONPATH=code OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
@@ -373,12 +357,9 @@ static type checks of the affected verifier and audit modules.
 
 ## MNIST two-hidden CROWN replay (2026-11-27)
 
-This replay uses the existing `models/if/5_784_100_100_10` checkpoint and the
-recorded MNIST test samples, rather than the three-input synthetic networks
-above. The architecture is 784--100--100--10, the threshold is 100, and there
-are five integer time bins. Weights, input encoding, synaptic delay, terminal
-clamp and lowest-index decoder are unchanged. Checkpoint metadata is in
-`convert_meta.txt`; no model is retrained for this experiment.
+This replay uses the existing `models/if/5_784_100_100_10` checkpoint and the recorded MNIST test samples, rather than the three-input synthetic networks above.
+
+The architecture is 784--100--100--10, the threshold is 100, and there are five integer time bins. Weights, input encoding, synaptic delay, terminal clamp and lowest-index decoder are unchanged. Checkpoint metadata is in `convert_meta.txt`; no model is retrained for this experiment.
 
 ### Matched cases and method
 
@@ -465,12 +446,9 @@ exponentially enumerated order-cell planes at fan-in 784.
 
 ### Validation and reproduction
 
-A new independent budget-one enumeration uses the canonical NumPy forward,
-with no filters or certificate pruning. It completes all ten cases and all
-8,510 admissible inputs, reproducing seven robust cases and three adversarial
-cases from the saved report. Every completed budget-one search agrees with
-this oracle, and every search witness at either budget is replayed through
-the canonical forward and checked against the L1 budget.
+A new independent budget-one enumeration uses the canonical NumPy forward, with no filters or certificate pruning.
+
+It completes all ten cases and all 8,510 admissible inputs, reproducing seven robust cases and three adversarial cases from the saved report. Every completed budget-one search agrees with this oracle, and every search witness at either budget is replayed through the canonical forward and checked against the L1 budget.
 
 The four saved budget-two DFS-oracle timeouts are not relabelled as fresh
 complete-enumeration results. Their saved CLEB verdicts were robust; the
@@ -503,14 +481,9 @@ in the completed comparison.
 
 ### Standalone CROWN comparison (2026-11-27)
 
-The added `IFBranchMethod.CROWN` mode performs no BC-IBP calls, budget-DP
-initialization, BC-IBP pruning, or substitution of nodes fixed by BC-IBP.
-Its intermediate neuron time boxes are computed by CROWN unit
-back-substitution, and its class differences use the same backward CROWN
-engine and time-grid local affine relaxation as the combined method. Local
-voltage intervals inside the time-grid relaxation are part of that primitive,
-not BC-IBP precomputed intervals. The standalone mode is tested independently
-against every admissible input of a small signed network.
+The added `IFBranchMethod.CROWN` mode performs no BC-IBP calls, budget-DP initialization, BC-IBP pruning, or substitution of nodes fixed by BC-IBP.
+
+Its intermediate neuron time boxes are computed by CROWN unit back-substitution, and its class differences use the same backward CROWN engine and time-grid local affine relaxation as the combined method. Local voltage intervals inside the time-grid relaxation are part of that primitive, not BC-IBP precomputed intervals. The standalone mode is tested independently against every admissible input of a small signed network.
 
 All three methods are rerun on the same 15 recorded sample/budget pairs.
 These 45 fresh searches use four independent workers pinned to distinct
@@ -559,7 +532,7 @@ A separate root diagnostic on sample 1731, budget 1, illustrates the
 resulting tightness loss. The baseline class is 3. BC-IBP proves the root:
 the target time is fixed at 3, lower-index competitors are fixed at 4, and
 higher-index competitors have lower time bounds of at least 3. Standalone
-CROWN instead returns [3,4] for every output and the constant lower
+CROWN instead returns \[3,4] for every output and the constant lower
 difference -1 for every competing class. All input coefficients in these
 margin forms are zero. This identifies a loss of useful dependencies in
 the selected local time-grid planes with CROWN-generated intermediate boxes
@@ -600,16 +573,9 @@ report records the intermediate-interval source separately for each method.
 
 ### Float64 batched CROWN comparison (2026-11-27)
 
-The MNIST `TIME_GRID` path now constructs local planes for all neurons of a
-layer with NumPy float64 arrays. CROWN back-substitution processes a matrix of
-specifications: the 100/100/10 neuron lower and upper queries are six batch
-queries, followed by one batch of ten direct output differences. Contributions
-to each shared node are summed before selecting the next local lower or upper
-plane. Intermediate and local affine batches stay as arrays; scalar forms are
-materialized only when an audit inspects them. The obsolete rational time-grid
-implementation and its cache are removed. The distinct, fan-in-at-most-four
-`ORDER_CELLS` relaxation remains an explicit rational reference for the small
-order-cell audits; the MNIST runner never selects it or falls back to it.
+The MNIST `TIME_GRID` path now constructs local planes for all neurons of a layer with NumPy float64 arrays.
+
+CROWN back-substitution processes a matrix of specifications: the 100/100/10 neuron lower and upper queries are six batch queries, followed by one batch of ten direct output differences. Contributions to each shared node are summed before selecting the next local lower or upper plane. Intermediate and local affine batches stay as arrays; scalar forms are materialized only when an audit inspects them. The obsolete rational time-grid implementation and its cache are removed. The distinct, fan-in-at-most-four `ORDER_CELLS` relaxation remains an explicit rational reference for the small order-cell audits; the MNIST runner never selects it or falls back to it.
 
 Float64 operations receive conservative absolute error corrections. Local
 arrival planes, voltage reductions, crossing planes, prefix sums, backward
@@ -673,7 +639,7 @@ intervals the medians change from 0.68--1.41 s to 0.0155--0.0165 s, a
 44--86-fold reduction. These are matched single-query measurements, distinct
 from timeout-capped search totals. Profiling each float64 root query finds
 zero calls in `fractions.py`. In particular, sample 1731's standalone root
-still has output boxes [3,4] and integer competitor lower differences -1;
+still has output boxes \[3,4] and integer competitor lower differences -1;
 faster arithmetic has not repaired that root's loose local planes.
 
 All 29 affine/search regression tests pass, including exact rational
@@ -721,16 +687,9 @@ results/if_affine_mnist_float64_20261127/root_arithmetic_check.py`; it pins core
 
 ### Budget-three MNIST comparison (2026-11-27)
 
-The float64 experiment is extended to budget 3 on the same cumulative-IF
-784→100→100→10 checkpoint, 5 time bins, threshold 100, integer total-L1 threat
-set and input DFS. Samples are the five recorded budget-two test inputs:
-6252, 1731, 6340, 576 and 6363. Each method receives 30 s per sample, matching
-the budget-two limit. Four workers retain the previous sample/core assignment
-on physical cores 1, 3, 5 and 6, with one BLAS/OMP thread; all three methods
-run sequentially for each sample. All 15 searches are fresh. The verifier,
-BC-IBP and branch-search source hashes are identical to the preceding float64
-comparison, as are the checkpoint hashes. Only the experiment runner is
-extended for budget-three selection, aggregation and provenance.
+The float64 experiment is extended to budget 3 on the same cumulative-IF 784→100→100→10 checkpoint, 5 time bins, threshold 100, integer total-L1 threat set and input DFS.
+
+Samples are the five recorded budget-two test inputs: 6252, 1731, 6340, 576 and 6363. Each method receives 30 s per sample, matching the budget-two limit. Four workers retain the previous sample/core assignment on physical cores 1, 3, 5 and 6, with one BLAS/OMP thread; all three methods run sequentially for each sample. All 15 searches are fresh. The verifier, BC-IBP and branch-search source hashes are identical to the preceding float64 comparison, as are the checkpoint hashes. Only the experiment runner is extended for budget-three selection, aggregation and provenance.
 
 Budget 3 uses the budget-two report for sample IDs, baseline labels and the
 default timeout. Every budget-three historical oracle is explicitly UNKNOWN;
@@ -805,10 +764,9 @@ python -m snnverify.experiments.audits.if_affine_mnist \
 <!-- unlimited-if-d3:start -->
 ### Unlimited budget-three MNIST follow-up (2026-11-27)
 
-The same 15 searches use `--no-timeout`: five samples, three methods,
-the same checkpoint, float64 relaxations, DFS and physical CPU assignment.
-`None` disables both the branch-search and internal CROWN deadlines;
-timeouts are JSON null. No oracle result or previous witness initializes a search.
+The same 15 searches use `--no-timeout`: five samples, three methods, the same checkpoint, float64 relaxations, DFS and physical CPU assignment. `None` disables both the branch-search and internal CROWN deadlines; timeouts are JSON null.
+
+No oracle result or previous witness initializes a search.
 
 Completed searches: **11/15**. The four unfinished standalone searches were stopped for the user-requested direct IF LP replacement; completed results are preserved.
 
@@ -865,11 +823,9 @@ the recorded CPU. A sequential replay has a different timing protocol from the f
 
 #### Execution interruption and restart (2026-11-28)
 
-A status check found that the search workers and collector had exited; the
-available logs do not record their termination cause. The last saved collector
-update was 2026-11-27 10:44 UTC (19:44 KST). Four completed method results are
-preserved: all three methods found an adversary for sample 6252, and BC-IBP
-certified sample 6340 after 2,266.632 s and 297,540 nodes.
+A status check found that the search workers and collector had exited; the available logs do not record their termination cause. The last saved collector update was 2026-11-27 10:44 UTC (19:44 KST).
+
+Four completed method results are preserved: all three methods found an adversary for sample 6252, and BC-IBP certified sample 6340 after 2,266.632 s and 297,540 nodes.
 
 At 2026-11-28 07:15 UTC (16:15 KST), the remaining eleven method searches were
 restarted in a detached tmux session, retaining the same source/checkpoint
@@ -892,15 +848,9 @@ processes separately.
 
 #### Live dashboard (2026-11-28)
 
-The read-only dashboard is available at <http://127.0.0.1:8765/> in the
-Codex browser preview. It reads the canonical experiment summary every ten
-seconds and displays per-sample/method results, completed-run counts, queued
-work, process elapsed times and method aggregates. The collector continues
-to update the underlying summary about every thirty seconds. The dashboard
-marks unfinished states as unconfirmed if the summary is older than ninety
-seconds or a refresh fails; a completed experiment remains complete after the
-collector exits. Separate classification-oracle evidence is shown in its own
-expandable section and is not added to the measured methods' counts.
+The read-only dashboard is available at <http://127.0.0.1:8765/> in the Codex browser preview.
+
+It reads the canonical experiment summary every ten seconds and displays per-sample/method results, completed-run counts, queued work, process elapsed times and method aggregates. The collector continues to update the underlying summary about every thirty seconds. The dashboard marks unfinished states as unconfirmed if the summary is older than ninety seconds or a refresh fails; a completed experiment remains complete after the collector exits. Separate classification-oracle evidence is shown in its own expandable section and is not added to the measured methods' counts.
 
 The source files are `index.html` and `dashboard.ts` in the unlimited
 experiment directory; `dashboard.js` is generated from that TypeScript source.
@@ -913,14 +863,9 @@ does not change or restart any verification search.
 <!-- direct-lp-if-d3:start -->
 ### Direct IF firing-time LP comparison (2026-11-30)
 
-This run replaces the analytical time-grid neuron planes with LP planes of the
-direct integer IF firing-time function. The master LP maximizes its lower plane
-or minimizes its upper plane at the local box midpoint. Missing graph constraints
-are supplied by exact integer separation until no violating input exists. The
-graph retains signed weights, strict crossings, first-crossing history and the
-terminal clamp. A conservative canonical-float64 voltage band is used unless all
-dyadic sums are provably exact. Solver UNKNOWN/failure never supplies a certificate
-and never falls back to analytical time-grid planes.
+This run replaces the analytical time-grid neuron planes with LP planes of the direct integer IF firing-time function. The master LP maximizes its lower plane or minimizes its upper plane at the local box midpoint.
+
+Missing graph constraints are supplied by exact integer separation until no violating input exists. The graph retains signed weights, strict crossings, first-crossing history and the terminal clamp. A conservative canonical-float64 voltage band is used unless all dyadic sums are provably exact. Solver UNKNOWN/failure never supplies a certificate and never falls back to analytical time-grid planes.
 
 The checkpoint is 784→100→100→10 with five time bins and threshold 100; budget is
 3 on samples 6252, 1731, 6340, 576 and 6363. All three methods are rerun with no time
@@ -945,14 +890,9 @@ it is never supplied to measured searches, their LP fits or their initial witnes
 
 ### Direct LP implementation and validation
 
-The `direct_lp` option is owned by `IFDirectLPOptimizer` in
-`code/snnverify/verification/if_affine.py`. For each neuron it optimizes an
-unrestricted affine lower plane at the midpoint of the neuron's input box.
-Every input in that integer box supplies the constraint that the plane is no
-larger than the neuron's firing time. The upper plane is obtained by solving
-the same problem for the negative firing time. These are local midpoint
-objectives; they do not optimize all neuron slopes jointly for the final
-classification margin.
+The `direct_lp` option is owned by `IFDirectLPOptimizer` in `code/snnverify/verification/if_affine.py`. For each neuron it optimizes an unrestricted affine lower plane at the midpoint of the neuron's input box.
+
+Every input in that integer box supplies the constraint that the plane is no larger than the neuron's firing time. The upper plane is obtained by solving the same problem for the negative firing time. These are local midpoint objectives; they do not optimize all neuron slopes jointly for the final classification margin.
 
 The domain here is the actual integer time-bin domain of the MNIST IF model.
 This differs from the continuous order-cell closure used in the earlier small
@@ -1005,14 +945,9 @@ work still in progress.
 <!-- linf-if-d3:start -->
 ### MNIST IF comparison with an L-infinity radius of three (2026-11-30)
 
-This run replaces the analytical time-grid neuron planes with LP planes of the
-direct integer IF firing-time function. The master LP maximizes its lower plane
-or minimizes its upper plane at the local box midpoint. Missing graph constraints
-are supplied by exact integer separation until no violating input exists. The
-graph retains signed weights, strict crossings, first-crossing history and the
-terminal clamp. A conservative canonical-float64 voltage band is used unless all
-dyadic sums are provably exact. Solver UNKNOWN/failure never supplies a certificate
-and never falls back to analytical time-grid planes.
+This run replaces the analytical time-grid neuron planes with LP planes of the direct integer IF firing-time function. The master LP maximizes its lower plane or minimizes its upper plane at the local box midpoint.
+
+Missing graph constraints are supplied by exact integer separation until no violating input exists. The graph retains signed weights, strict crossings, first-crossing history and the terminal clamp. A conservative canonical-float64 voltage band is used unless all dyadic sums are provably exact. Solver UNKNOWN/failure never supplies a certificate and never falls back to analytical time-grid planes.
 
 The checkpoint is 784→100→100→10 with five time bins and threshold 100; coordinate radius is
 3 on samples 6252, 1731, 6340, 576 and 6363. All three methods are rerun with no time
@@ -1041,10 +976,9 @@ classification oracle does not apply to this larger domain and is not used.
 
 ### L-infinity witness results and the five-bin horizon
 
-All five matched MNIST cases are **not robust at L-infinity radius 1**, and
-therefore also not robust at radius 3. The independent witness check sets each
-input time to `min(4, original_time + 1)` and replays the canonical temporal
-forward. It does not initialize any measured search or replace its result.
+All five matched MNIST cases are **not robust at L-infinity radius 1**, and therefore also not robust at radius 3. The independent witness check sets each input time to `min(4, original_time + 1)` and replays the canonical temporal forward.
+
+It does not initialize any measured search or replace its result.
 
 | Sample | Original prediction | Prediction after the radius-one delay | Output times |
 |---:|---:|---:|---|
@@ -1098,12 +1032,9 @@ snapshots and worker commands make both protocols reproducible.
 
 ### Reproduced LP solver failures and the interior-point change (2026-11-30)
 
-The repeated CROWN errors occurred while constructing the first nonconstant
-neuron's local IF planes, before backward CROWN could run. Two actual failing
-master LPs were captured without replacing the solver, the graph, or the fitter.
-Both are first-layer, first-neuron lower planes for the L-infinity radius-three
-experiment. Their arrays are saved in
-`results/if_affine_lp_diagnosis_20261130/` and copied into regression fixtures.
+The repeated CROWN errors occurred while constructing the first nonconstant neuron's local IF planes, before backward CROWN could run. Two actual failing master LPs were captured without replacing the solver, the graph, or the fitter.
+
+Both are first-layer, first-neuron lower planes for the L-infinity radius-three experiment. Their arrays are saved in `results/if_affine_lp_diagnosis_20261130/` and copied into regression fixtures.
 
 | Sample | Master iteration | Constraints | Variables | Default/simplex | Interior-point | Midpoint optimum |
 |---:|---:|---:|---:|---|---|---:|
@@ -1151,10 +1082,9 @@ of a neuron's subsequent constraint-generation iterations.
 
 ### SMT-only local IF bounds and backward CROWN (2026-12-09)
 
-The DIRECT_SMT option synthesizes both slopes and intercepts with Z3, without
-calling an external LP solver or the old LP--SMT counterexample loop. Its
-objective is the same local input-box midpoint objective as DIRECT_LP. This
-does not jointly optimize every local plane for the final network margin.
+The DIRECT_SMT option synthesizes both slopes and intercepts with Z3, without calling an external LP solver or the old LP--SMT counterexample loop. Its objective is the same local input-box midpoint objective as DIRECT_LP.
+
+This does not jointly optimize every local plane for the final network margin.
 
 The implementation is owned by code/snnverify/verification/if_smt.py. It reuses
 the exact integer IF graph from if_affine.py, including signed weights, strict
@@ -1205,12 +1135,9 @@ of LP statistics. The MNIST runner accepts --relaxation direct_smt.
 
 #### Matched local comparison
 
-Each row fits both neuron bounds over the integer box [0,4]^n, with threshold
-100, delay 1 and terminal 4. Both methods use the same midpoint objective,
-fresh isolated worker processes and one BLAS/OMP thread. Times exclude process
-imports but include fitting and certificate checks. Canonical-forward
-enumeration for fan-in at most four occurs only after fitting and supplies
-no constraints or warm starts. Weights are stored in each row of the report.
+Each row fits both neuron bounds over the integer box \[0,4]^n, with threshold 100, delay 1 and terminal 4. Both methods use the same midpoint objective, fresh isolated worker processes and one BLAS/OMP thread.
+
+Times exclude process imports but include fitting and certificate checks. Canonical-forward enumeration for fan-in at most four occurs only after fitting and supplies no constraints or warm starts. Weights are stored in each row of the report.
 
 | Fan-in | SMT-only seconds | LP--SMT seconds | Exact SMT midpoint lower, upper | Peak RSS MB, SMT / LP |
 |---:|---:|---:|---|---:|
@@ -1237,16 +1164,15 @@ measurements have been overwritten or relabeled.
 
 #### Actual MNIST first-neuron diagnosis
 
-The deep smoke test uses the existing 784--100--100--10 checkpoint, sample
-6252, L-infinity radius 3, standalone CROWN and a ten-second search budget.
-It returns timeout after 10.034 seconds at the root, with zero CROWN prunes.
+The deep smoke test uses the existing 784--100--100--10 checkpoint, sample 6252, L-infinity radius 3, standalone CROWN and a ten-second search budget. It returns timeout after 10.034 seconds at the root, with zero CROWN prunes.
+
 It does not provide a network robustness verdict.
 
 For layer 1, neuron 0, the lower plane has exact midpoint-optimal value 1.
 Its two witness inputs average to the midpoint of the clipped local box,
 which is generally different from the original image. Replaying both points
 through the canonical forward gives first-neuron time 1, and the guarded
-graph's ranges are [1,1]. The single-side certificate and witness coordinates
+graph's ranges are \[1,1]. The single-side certificate and witness coordinates
 are saved in results/if_smt_mnist_diagnosis_20261209/first_neuron_lower_certificate.json.
 
 The initial upper-side two-point query timed out even with a sixty-second
@@ -1280,13 +1206,9 @@ adversarial witnesses as measured-search inputs.
 
 #### Validation and remaining scope
 
-The existing 53 tests and 21 SMT tests pass together: 74 passed. Checks cover
-all small signed input points, exact midpoint optima, threshold equality,
-canonical float64 threshold cases, safe rational-to-float conversion, shared
-ancestor cancellation, L1 and L-infinity search, cache equivalence, progress
-observations, timeout and UNKNOWN rejection, and exact paired-voltage extrema.
-The SMT tests also pass with isolated Z3 5.5.0. Static checking passes for the
-eight affected source and test interfaces.
+The existing 53 tests and 21 SMT tests pass together: 74 passed.
+
+Checks cover all small signed input points, exact midpoint optima, threshold equality, canonical float64 threshold cases, safe rational-to-float conversion, shared ancestor cancellation, L1 and L-infinity search, cache equivalence, progress observations, timeout and UNKNOWN rejection, and exact paired-voltage extrema. The SMT tests also pass with isolated Z3 5.5.0. Static checking passes for the eight affected source and test interfaces.
 
 The signed finite-domain IF backend is implemented and connected to CROWN;
 practical deep MNIST completion remains unresolved. Continuous-time alpha-PSP

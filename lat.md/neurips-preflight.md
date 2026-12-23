@@ -79,7 +79,7 @@ These source edits address conflicts whose meaning was fixed by the existing def
   statement and proof.
 
 The reusable pattern list is
-`lat.md/terminology_lexicon.json`. It checks known rejected
+[`lat.md/terminology_lexicon.json`](terminology_lexicon.json). It checks known rejected
 forms and reports candidate acronyms for manual review; it does not define
 new scientific terms.
 

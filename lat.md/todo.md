@@ -97,7 +97,7 @@ The next verifier change should follow the measured source of looseness rather t
 The LIF comparison should reproduce the paper-facing IF matrix only where eligible checkpoints and valid timing measurements exist.
 
 - [ ] Train or explicitly mark unavailable the seven architecture keys listed
-  in [[results#Coverage gaps]].
+  in [[lat.md/results#Coverage gaps (historical matrix)]].
 - [ ] Run LIF-CLEB on eligible multi-hidden checkpoints and compare it with
   interval BC-IBP and an exhaustive oracle for \(\Delta\le2\).
 - [ ] Replace coarse DVS measurements whose wall time substantially exceeded

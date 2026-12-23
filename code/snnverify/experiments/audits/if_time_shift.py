@@ -16,7 +16,7 @@ import time
 
 import numpy as np
 
-from snnverify.datasets.loaders import load_mnist
+from snnverify.datasets.loaders import load_fmnist, load_mnist
 from snnverify.models.if_numpy import forward
 from snnverify.paths import PROJECT_ROOT
 from snnverify.verification.if_affine import (
@@ -31,6 +31,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=PROJECT_ROOT / "results/if_time_shift_20261216")
     parser.add_argument("--model", default="5_784_100_100_10", help="directory name under models/if")
+    parser.add_argument("--dataset", choices=("mnist", "fmnist"), default="mnist")
+    parser.add_argument("--steps", type=int, default=None, help="time bins; read from the model when omitted")
     parser.add_argument("--samples", type=int, default=100)
     parser.add_argument("--radii", type=int, nargs="+", default=[1, 2])
     parser.add_argument("--free", type=int, nargs="+", default=[10, 20, 40, 80, 160])
@@ -40,16 +42,19 @@ def main() -> None:
     args = parser.parse_args()
     directory = PROJECT_ROOT / "models/if" / args.model
     weights = [np.load(directory / f"weights_{index}.npy") for index in range(len(list(directory.glob("weights_*.npy"))))]
-    if float((directory / "threshold.txt").read_text()) != 100.:
+    if (directory / "threshold.txt").exists() and float((directory / "threshold.txt").read_text()) != 100.:
         raise ValueError("IF threshold differs from the verifier")
     settings = directory / "config.json"
-    steps = int(json.loads(settings.read_text())["num_time_levels"]) if settings.exists() else 5
+    leading = [part for part in args.model.split("_") if part.isdigit()]
+    steps = (args.steps if args.steps is not None else
+             int(json.loads(settings.read_text())["num_time_levels"]) if settings.exists() else int(leading[0]))
+    loader = load_fmnist if args.dataset == "fmnist" else load_mnist
     sizes = (784,) + tuple(len(matrix) for matrix in weights)
     flat = [np.asarray(matrix, dtype=np.float64).reshape(len(matrix), -1) for matrix in weights]
-    config = CFG(log_name="if_time_shift", subtype="mnist", load_data_func=load_mnist,
+    config = CFG(log_name="if_time_shift", subtype=args.dataset, load_data_func=loader,
                  n_layer_neurons=sizes,
                  layer_shapes=((28, 28),) + tuple((size, 1) for size in sizes[1:]), num_steps=steps)
-    _, _, images, labels = load_mnist(config)
+    _, _, images, labels = loader(config)
     errors = if_voltage_roundoff_bounds(flat, steps)
     args.output.mkdir(parents=True, exist_ok=True)
     rows: list[dict[str, object]] = []

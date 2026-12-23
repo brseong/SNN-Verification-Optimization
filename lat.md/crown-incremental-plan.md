@@ -30,6 +30,8 @@
 
 ## 비교와 검증
 
+점진적 경계를 기존 방식과 비교하고 유효성을 확인하는 절차를 순서대로 적는다.
+
 1. 공통 2-input signed 기준 사례에서 모든 정수 입력을 검사한다. 중심 목적값 2.5 및 4와 현재 단계의 차이를 기록한다.
 2. 1회, 2회, 4회 등 계산 예산별 최초 유효 경계까지의 시간, 중심 목적값, 최종 출력 마진, 총 시간, memory와 누적 제약 수를 기록한다.
 3. 같은 입력 박스에서 이전 경계를 유지하는지 확인한다. 일반적인 서로 다른 affine 식이 점별로 비교되지 않을 수 있으므로, 중심값 개선을 전역 점별 개선이라고 쓰지 않는다.
@@ -40,10 +42,14 @@
 
 ## 읽을 연구
 
+불연속 연산의 완화와 경계 역전파 강화에 관해 먼저 읽을 문헌 목록이다.
+
 - [Wechsung and Barton, Global optimization of bounded factorable functions with discontinuities, 2014](https://dspace.mit.edu/entities/publication/47f50692-d10c-4e37-bac0-533179b7a782): 계단 연산으로 불연속을 표현한 McCormick 완화. 논문 전체의 전역 최적화는 분기 탐색도 사용한다.
 - [Najman and Mitsos, Tighter McCormick Relaxations through Subgradient Propagation](https://arxiv.org/abs/1710.09188): 중간 연산 범위를 개선해 전체 완화를 강화하는 휴리스틱. 반복마다 개선되는 것은 보장하지 않는다.
 - [Zhang et al., General Cutting Planes for Bound-Propagation-Based Neural Network Verification, 2022](https://arxiv.org/abs/2208.05740): 추가 선형 제약을 경계 역전파에 반영하는 GCP-CROWN. IF/LIF용 제약 생성 규칙 자체를 제공하는 논문은 아니다.
 
 ## 포크 직후 보낼 문장
 
-공통 인계 lat.md/crown-fork-handoff.md와 lat.md/crown-incremental-plan.md를 읽고 진행해. 이 채팅은 처음부터 유효한 CROWN 경계를 유지하면서 계산 예산에 따라 점진적으로 개선하는 방법을 설계·구현하는 작업이야. 기존 LP–SMT의 미인증 후보 반복과 구분하고, 출력 차이 역전파에 도움이 되는 다변수 관계를 보존해. 실제 alpha-PSP LIF 확장도 고려하되 작은 signed IF 기준 사례부터 유효성과 시간 대비 개선을 확인해. 먼저 현재 작업 디렉터리와 다른 포크와의 파일 공유 여부를 확인하고 기존 결과와 다른 작업의 변경을 보존해.
+공통 인계 lat.md/crown-fork-handoff.md와 lat.md/crown-incremental-plan.md를 읽고 진행해. 이 채팅은 처음부터 유효한 CROWN 경계를 유지하면서 계산 예산에 따라 점진적으로 개선하는 방법을 설계·구현하는 작업이야. 기존 LP–SMT의 미인증 후보 반복과 구분하고, 출력 차이 역전파에 도움이 되는 다변수 관계를 보존해.
+
+실제 alpha-PSP LIF 확장도 고려하되 작은 signed IF 기준 사례부터 유효성과 시간 대비 개선을 확인해. 먼저 현재 작업 디렉터리와 다른 포크와의 파일 공유 여부를 확인하고 기존 결과와 다른 작업의 변경을 보존해.
