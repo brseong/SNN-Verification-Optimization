@@ -1316,7 +1316,7 @@ def _verify_float_affine(weights: Sequence[np.ndarray], domain: IFTimeDomain, pr
                                                np.ceil(_float_support(domain, low_planes, AffineBoundSide.LOWER)))))
             maxima = tuple(map(int, np.minimum(domain.terminal,
                                                np.floor(_float_support(domain, high_planes, AffineBoundSide.UPPER)))))
-            if relaxation is IFAffineRelaxation.TIME_SHIFT:
+            if relaxation in (IFAffineRelaxation.TIME_GRID, IFAffineRelaxation.TIME_SHIFT):
                 # Never looser than interval propagation: intersect with the box of this layer's inputs.
                 box_low, box_high = time_shift_box(values, lower, upper, threshold, domain.terminal)
                 minima = tuple(int(max(a, b)) for a, b in zip(minima, box_low))
@@ -1336,7 +1336,7 @@ def _verify_float_affine(weights: Sequence[np.ndarray], domain: IFTimeDomain, pr
     specifications[:, prediction] -= 1
     margins = _backward_float(history, specifications, AffineBoundSide.LOWER, deadline)
     differences = tuple(map(float, _float_support(domain, margins, AffineBoundSide.LOWER)))
-    if relaxation is IFAffineRelaxation.TIME_SHIFT:
+    if relaxation in (IFAffineRelaxation.TIME_GRID, IFAffineRelaxation.TIME_SHIFT):
         # The interval gap is a valid margin too; keep whichever is larger.
         differences = tuple(max(value, float(lower[i] - upper[prediction])) if i != prediction else value
                             for i, value in enumerate(differences))
